@@ -9,7 +9,6 @@ import {
   Pencil,
   Plus,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -18,7 +17,15 @@ import type {
   SolvedInterpolatedRow,
   TempUnit,
 } from './interpolation';
-import { findBoundingRowGap } from './interpolation';
+import {
+  convertPressToMPa,
+  findBoundingPressureBlockGap,
+  findBoundingRowGap,
+  getColumnValueRange,
+  getPressureBlockRange,
+  getRowColumnDisplayValue,
+  getSortedBlockOrder,
+} from './interpolation';
 import { formatPressure } from './data/pressureUnits';
 import type { ThermoTableData } from './data/types';
 
@@ -262,9 +269,8 @@ export function InterpolatedRowGroup({
                   Editing
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
-                  <Sparkles className="w-2.5 h-2.5" />
-                  Interp
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                  INTERPOLATED
                 </span>
               )}
 
@@ -296,15 +302,21 @@ export function InterpolatedRowGroup({
               {solved.isExtrapolated && (
                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 font-medium text-[10px]">
                   <AlertTriangle className="w-3 h-3 shrink-0" />
-                  Outside immediate row bounds
-                  {onRelocate && (
-                    <button
-                      type="button"
-                      onClick={() => onRelocate(spec.id)}
-                      className="ml-1 underline font-bold hover:text-amber-950 dark:hover:text-white cursor-pointer"
-                    >
-                      Auto-relocate
-                    </button>
+                  {(solved.relocateGapIndex ?? -1) >= 0 ? (
+                    <>
+                      Outside immediate row bounds
+                      {onRelocate && (
+                        <button
+                          type="button"
+                          onClick={() => onRelocate(spec.id)}
+                          className="ml-1 underline font-bold hover:text-amber-950 dark:hover:text-white cursor-pointer"
+                        >
+                          Auto-relocate
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <>Outside table range (extrapolated)</>
                   )}
                 </span>
               )}
@@ -427,6 +439,8 @@ interface ActionMenuModalProps {
   mode: 'mobile' | 'interpolate';
   onClose: () => void;
   tableData: ThermoTableData | null | undefined;
+  baseTableData?: ThermoTableData | null;
+  interpolatedBlockIndices?: Set<number>;
   tempUnit: TempUnit;
   pressUnit: PressUnit;
   jumpValue: string;
@@ -446,6 +460,13 @@ interface ActionMenuModalProps {
     inputValue: string;
     startEditing?: boolean;
   }) => void;
+  onAddInterpolatedPressure?: (params: {
+    pressureMPa: number;
+    inputValue: string;
+    inputUnit: PressUnit;
+    afterBlockIndex: number;
+  }) => void;
+  getDefaultBlankAfterIndex?: (blockIndex?: number) => number;
   activeSnippetRowCount: number;
   onOpenSnippet: () => void;
 }
@@ -455,6 +476,8 @@ export function ActionMenuModal({
   mode,
   onClose,
   tableData,
+  baseTableData,
+  interpolatedBlockIndices,
   tempUnit,
   pressUnit,
   jumpValue,
@@ -468,6 +491,8 @@ export function ActionMenuModal({
   isProgressive,
   progressiveCols,
   onAddInterpolatedRow,
+  onAddInterpolatedPressure,
+  getDefaultBlankAfterIndex,
   activeSnippetRowCount,
   onOpenSnippet,
 }: ActionMenuModalProps) {
@@ -476,16 +501,25 @@ export function ActionMenuModal({
   const defaultCol =
     tableData?.type === 'saturated' ? tableData.indexProperty : 'T';
 
+  const [interpTab, setInterpTab] = useState<'row' | 'pressure'>('row');
   const [selectedBlock, setSelectedBlock] = useState<number>(0);
   const [selectedCol, setSelectedCol] = useState<string>(defaultCol);
   const [interpValue, setInterpValue] = useState<string>('');
+  const [targetPressure, setTargetPressure] = useState<string>('');
+  const [customPressUnit, setCustomPressUnit] = useState<PressUnit | null>(null);
 
   if (!isOpen || !tableData) return null;
 
+  const activeTab: 'row' | 'pressure' = isIsobar ? interpTab : 'row';
+  const sortedBlockIndices = isIsobar ? getSortedBlockOrder(blocks) : [];
   const activeCol = progressiveCols.some((c) => c.id === selectedCol)
     ? selectedCol
     : defaultCol;
-  const activeBlock = isIsobar ? Math.min(selectedBlock, Math.max(0, blocks.length - 1)) : undefined;
+  const activeBlock = isIsobar
+    ? selectedBlock >= 0 && selectedBlock < blocks.length
+      ? selectedBlock
+      : 0
+    : undefined;
   const rowsInBlock = isIsobar
     ? blocks[activeBlock ?? 0]?.rows ?? []
     : 'rows' in tableData
@@ -494,26 +528,102 @@ export function ActionMenuModal({
 
   const parsedNum = Number(interpValue.trim().replace(/,/g, '').replace(/−/g, '-'));
   const hasValidNum = interpValue.trim() !== '' && Number.isFinite(parsedNum);
+  const activeColMeta = progressiveCols.find((c) => c.id === activeCol);
+  const colUnitSuffix = activeColMeta?.unit ? ` ${activeColMeta.unit}` : '';
+  const colRange = getColumnValueRange(tableData, activeCol, tempUnit, pressUnit, activeBlock);
+  const boundingGap = hasValidNum
+    ? findBoundingRowGap(tableData, activeCol, parsedNum, tempUnit, pressUnit, activeBlock)
+    : -1;
+  const isOutOfRange = hasValidNum && boundingGap < 0;
+  const bracketRow1 =
+    boundingGap >= 0
+      ? getRowColumnDisplayValue(tableData, boundingGap, activeCol, tempUnit, pressUnit, activeBlock)
+      : undefined;
+  const bracketRow2 =
+    boundingGap >= 0
+      ? getRowColumnDisplayValue(
+          tableData,
+          boundingGap + 1,
+          activeCol,
+          tempUnit,
+          pressUnit,
+          activeBlock
+        )
+      : undefined;
+
+  // Interpolated pressure block validation (for superheated / compressed tables)
+  const effectiveBaseTable = baseTableData ?? tableData;
+  const activePressUnit: PressUnit = customPressUnit ?? pressUnit;
+  const parsedPressNum = Number(targetPressure.trim().replace(/,/g, '').replace(/−/g, '-'));
+  const hasValidPressNum = targetPressure.trim() !== '' && Number.isFinite(parsedPressNum);
+  const targetPressMPa = hasValidPressNum ? convertPressToMPa(parsedPressNum, activePressUnit) : Number.NaN;
+  const pressRange = isIsobar ? getPressureBlockRange(effectiveBaseTable, activePressUnit) : null;
+  const allBlocksMatch = hasValidPressNum
+    ? findBoundingPressureBlockGap(tableData, targetPressMPa)
+    : { gapIndex: -1, exactMatchIndex: -1 };
+  const baseBlocksMatch = hasValidPressNum
+    ? findBoundingPressureBlockGap(effectiveBaseTable, targetPressMPa)
+    : { gapIndex: -1, exactMatchIndex: -1 };
+  const isDuplicatePressure = hasValidPressNum && allBlocksMatch.exactMatchIndex >= 0;
+  const isPressOutOfRange =
+    hasValidPressNum && !isDuplicatePressure && baseBlocksMatch.gapIndex < 0;
+  const canAddPressure =
+    isIsobar &&
+    Boolean(onAddInterpolatedPressure) &&
+    hasValidPressNum &&
+    !isDuplicatePressure &&
+    baseBlocksMatch.gapIndex >= 0;
+  const baseBlocks =
+    effectiveBaseTable.type === 'superheated' || effectiveBaseTable.type === 'compressed'
+      ? effectiveBaseTable.blocks
+      : [];
+  const pressBracket1 =
+    canAddPressure && baseBlocks[baseBlocksMatch.gapIndex]
+      ? formatPressure(baseBlocks[baseBlocksMatch.gapIndex].P, 'MPa', activePressUnit)
+      : undefined;
+  const pressBracket2 =
+    canAddPressure && baseBlocks[baseBlocksMatch.gapIndex + 1]
+      ? formatPressure(baseBlocks[baseBlocksMatch.gapIndex + 1].P, 'MPa', activePressUnit)
+      : undefined;
 
   const handleInsert = () => {
-    if (!hasValidNum) return;
-    const targetGap = findBoundingRowGap(
-      tableData,
-      activeCol,
-      parsedNum,
-      tempUnit,
-      pressUnit,
-      activeBlock
-    );
+    if (!hasValidNum || boundingGap < 0) return;
 
     onAddInterpolatedRow({
       blockIndex: activeBlock,
-      afterIndex: Math.max(0, targetGap),
+      afterIndex: boundingGap,
       dominatingColId: activeCol,
       inputValue: interpValue.trim(),
       startEditing: false,
     });
     setInterpValue('');
+    onClose();
+  };
+
+  const handleInsertBlank = () => {
+    const defaultAfter = getDefaultBlankAfterIndex
+      ? getDefaultBlankAfterIndex(activeBlock)
+      : 0;
+    onAddInterpolatedRow({
+      blockIndex: activeBlock,
+      afterIndex: Math.max(0, Math.min(defaultAfter, Math.max(0, rowsInBlock.length - 2))),
+      dominatingColId: activeCol,
+      inputValue: '',
+      startEditing: true,
+    });
+    setInterpValue('');
+    onClose();
+  };
+
+  const handleInsertPressure = () => {
+    if (!canAddPressure || !onAddInterpolatedPressure) return;
+    onAddInterpolatedPressure({
+      pressureMPa: targetPressMPa,
+      inputValue: targetPressure.trim(),
+      inputUnit: activePressUnit,
+      afterBlockIndex: baseBlocksMatch.gapIndex,
+    });
+    setTargetPressure('');
     onClose();
   };
 
@@ -528,7 +638,11 @@ export function ActionMenuModal({
       >
         <div className="px-4 py-3 bg-[#c13726] dark:bg-[#852115] text-white flex items-center justify-between">
           <span className="font-bold text-sm tracking-wide uppercase">
-            {mode === 'mobile' ? 'Table Actions' : 'Add Interpolated Row'}
+            {mode === 'mobile'
+              ? 'Table Actions'
+              : isIsobar
+                ? 'Interpolation Solver'
+                : 'Add Interpolated Row'}
           </span>
           <button
             type="button"
@@ -628,65 +742,240 @@ export function ActionMenuModal({
                 <Plus className="w-3.5 h-3.5" />
                 Interpolation Solver
               </div>
-              <p className="text-xs text-gray-600 dark:text-gray-400">
-                Enter a known parameter and value (with as many decimals as possible) to place and solve a row between its surrounding table rows. You can also use the <strong>+</strong> icon next to any row in the table.
-              </p>
 
-              {isIsobar && (
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Isobar Block</label>
-                  <select
-                    value={activeBlock ?? 0}
-                    onChange={(e) => setSelectedBlock(Number(e.target.value))}
-                    className="w-full px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
+              {isIsobar && onAddInterpolatedPressure && (
+                <div className="grid grid-cols-2 gap-1.5 bg-gray-100 dark:bg-gray-800 p-1 rounded-md text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setInterpTab('row')}
+                    className={`py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                      activeTab === 'row'
+                        ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                    }`}
                   >
-                    {blocks.map((b, idx) => (
-                      <option key={idx} value={idx}>
-                        P = {formatPressure(b.P, 'MPa', pressUnit)} {pressUnit}
-                      </option>
-                    ))}
-                  </select>
+                    Interpolate Row
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInterpTab('pressure')}
+                    className={`py-1.5 px-2 rounded cursor-pointer transition-colors ${
+                      activeTab === 'pressure'
+                        ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    Add Interpolated Pressure
+                  </button>
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Known Parameter</label>
-                  <select
-                    value={activeCol}
-                    onChange={(e) => setSelectedCol(e.target.value)}
-                    className="w-full px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
+              {activeTab === 'row' ? (
+                <>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    Enter a known parameter and value (with as many decimals as possible) to place and solve a row between its surrounding table rows, or add a blank row to fill in directly.
+                  </p>
+
+                  {isIsobar && (
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Isobar Block</label>
+                      <select
+                        value={activeBlock ?? 0}
+                        onChange={(e) => setSelectedBlock(Number(e.target.value))}
+                        className="w-full px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
+                      >
+                        {sortedBlockIndices.map((idx) => {
+                          const b = blocks[idx];
+                          if (!b) return null;
+                          const isSynth = interpolatedBlockIndices?.has(idx);
+                          return (
+                            <option key={idx} value={idx}>
+                              P = {formatPressure(b.P, 'MPa', pressUnit)} {pressUnit}
+                              {isSynth ? ' (Interpolated)' : ''}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Known Parameter</label>
+                      <select
+                        value={activeCol}
+                        onChange={(e) => setSelectedCol(e.target.value)}
+                        className="w-full px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
+                      >
+                        {progressiveCols.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.label} {c.unit ? `(${c.unit})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold mb-1">Known Value</label>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={interpValue}
+                        onChange={(e) => setInterpValue(e.target.value)}
+                        onKeyDown={(e) =>
+                          e.key === 'Enter' && hasValidNum && boundingGap >= 0 && handleInsert()
+                        }
+                        placeholder="Enter decimals..."
+                        className={`w-full px-2.5 py-1.5 text-sm rounded border bg-white dark:bg-gray-800 font-mono ${
+                          isOutOfRange
+                            ? 'border-red-500 dark:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-400'
+                            : 'border-gray-300 dark:border-gray-700'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {isOutOfRange ? (
+                    <div className="flex items-start gap-1.5 px-2.5 py-2 rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/70 text-xs text-red-700 dark:text-red-300">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>{interpValue.trim()}</strong> is outside the table range
+                        {colRange ? (
+                          <>
+                            {' '}
+                            (<span className="font-mono">{colRange.minStr}</span> to{' '}
+                            <span className="font-mono">{colRange.maxStr}</span>
+                            {colUnitSuffix})
+                          </>
+                        ) : null}{' '}
+                        and cannot be interpolated between two table rows.
+                      </span>
+                    </div>
+                  ) : boundingGap >= 0 && bracketRow1 && bracketRow2 ? (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                      Will place between <span className="font-mono font-semibold">{bracketRow1.s}</span> and{' '}
+                      <span className="font-mono font-semibold">{bracketRow2.s}</span>
+                      {colUnitSuffix}.
+                    </p>
+                  ) : colRange ? (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Table range for {activeColMeta?.label ?? activeCol}:{' '}
+                      <span className="font-mono">{colRange.minStr}</span> to{' '}
+                      <span className="font-mono">{colRange.maxStr}</span>
+                      {colUnitSuffix}
+                    </p>
+                  ) : null}
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={handleInsert}
+                      disabled={!hasValidNum || boundingGap < 0}
+                      className="flex-1 py-2 px-3 rounded-md text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
+                    >
+                      Insert &amp; Solve Row
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInsertBlank}
+                      className="py-2 px-3 rounded-md text-sm font-semibold border border-emerald-600/60 dark:border-emerald-500/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer transition-colors"
+                    >
+                      Add Blank Row
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    Create a linearly interpolated pressure block between two adjacent table isobars. You can then pin it, inspect full precision, or add interpolated rows inside it for 2D interpolation.
+                  </p>
+
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">Target Pressure</label>
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={targetPressure}
+                        onChange={(e) => setTargetPressure(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Enter' && canAddPressure && handleInsertPressure()}
+                        placeholder="Enter pressure..."
+                        className={`flex-1 px-2.5 py-1.5 text-sm rounded border bg-white dark:bg-gray-800 font-mono ${
+                          isPressOutOfRange
+                            ? 'border-red-500 dark:border-red-500 focus:outline-none focus:ring-2 focus:ring-red-400'
+                            : 'border-gray-300 dark:border-gray-700'
+                        }`}
+                      />
+                      <select
+                        value={activePressUnit}
+                        onChange={(e) => setCustomPressUnit(e.target.value as PressUnit)}
+                        aria-label="Target pressure unit"
+                        className="px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
+                      >
+                        <option value="MPa">MPa</option>
+                        <option value="kPa">kPa</option>
+                        <option value="bar">bar</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {isDuplicatePressure ? (
+                    <div className="flex items-start gap-1.5 px-2.5 py-2 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-800 dark:text-amber-200">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>
+                          P = {targetPressure.trim()} {activePressUnit}
+                        </strong>{' '}
+                        already exists in this table.
+                      </span>
+                    </div>
+                  ) : isPressOutOfRange ? (
+                    <div className="flex items-start gap-1.5 px-2.5 py-2 rounded-md bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800/70 text-xs text-red-700 dark:text-red-300">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>
+                          {targetPressure.trim()} {activePressUnit}
+                        </strong>{' '}
+                        is outside the table pressure range
+                        {pressRange ? (
+                          <>
+                            {' '}
+                            (<span className="font-mono">{pressRange.minStr}</span> to{' '}
+                            <span className="font-mono">{pressRange.maxStr}</span> {activePressUnit})
+                          </>
+                        ) : null}
+                        .
+                      </span>
+                    </div>
+                  ) : canAddPressure && pressBracket1 && pressBracket2 ? (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                      Will interpolate between{' '}
+                      <span className="font-mono font-semibold">
+                        P = {pressBracket1} {activePressUnit}
+                      </span>{' '}
+                      and{' '}
+                      <span className="font-mono font-semibold">
+                        P = {pressBracket2} {activePressUnit}
+                      </span>
+                      .
+                    </p>
+                  ) : pressRange ? (
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Table pressure range: <span className="font-mono">{pressRange.minStr}</span> to{' '}
+                      <span className="font-mono">{pressRange.maxStr}</span> {activePressUnit}
+                    </p>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={handleInsertPressure}
+                    disabled={!canAddPressure}
+                    className="w-full py-2 px-3 rounded-md text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
                   >
-                    {progressiveCols.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label} {c.unit ? `(${c.unit})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold mb-1">Known Value</label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    value={interpValue}
-                    onChange={(e) => setInterpValue(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && hasValidNum && handleInsert()}
-                    placeholder="Enter decimals..."
-                    className="w-full px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 font-mono"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleInsert}
-                disabled={!hasValidNum}
-                className="w-full py-2 rounded-md text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
-              >
-                Insert &amp; Solve Row
-              </button>
+                    Add Interpolated Pressure
+                  </button>
+                </>
+              )}
             </div>
           )}
 

@@ -10,7 +10,7 @@ import type {
   LiquidPropertiesRow,
   SolidPropertiesRow,
 } from './data/types';
-import { Info, Highlighter, Search, ChevronDown, ChevronRight, Layers, Check, X, Pin, Crop, Plus, Menu } from 'lucide-react';
+import { Info, Highlighter, Search, ChevronDown, ChevronRight, Layers, Check, X, Pin, Crop, Plus, Menu, FunctionSquare, Trash2 } from 'lucide-react';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { SnippetModal } from './snippet/SnippetModal';
@@ -21,7 +21,11 @@ import {
   getProgressiveColumns,
   solveInterpolatedRow,
   findBoundingRowGap,
+  solveInterpolatedPressureBlock,
+  getSortedBlockOrder,
   type InterpolatedRowSpec,
+  type InterpolatedPressureBlockSpec,
+  type SolvedInterpolatedPressureBlock,
 } from './interpolation';
 
 function cn(...inputs: ClassValue[]) {
@@ -368,11 +372,65 @@ export default function App() {
   const [tableSearchQuery, setTableSearchQuery] = useState<string>('');
 
   const currentTable = SUPPORTED_TABLES.find(t => t.id === currentTableId) || SUPPORTED_TABLES[0];
-  const tableData = useMemo(() => getTableData(currentTableId), [currentTableId]);
+  const baseTableData = useMemo(() => getTableData(currentTableId), [currentTableId]);
 
   const [tempUnit, setRawTempUnit] = useState<TempUnit>('C');
   const [pressUnit, setRawPressUnit] = useState<PressUnit>('kPa');
   const [tableInterpolatedRows, setTableInterpolatedRows] = useState<Record<string, InterpolatedRowSpec[]>>({});
+  const [tableInterpolatedBlocks, setTableInterpolatedBlocks] = useState<Record<string, InterpolatedPressureBlockSpec[]>>({});
+
+  const interpolatedBlocks = useMemo(
+    () => tableInterpolatedBlocks[currentTableId] || [],
+    [tableInterpolatedBlocks, currentTableId]
+  );
+
+  const solvedInterpolatedBlocks = useMemo(() => {
+    if (!baseTableData || (baseTableData.type !== 'superheated' && baseTableData.type !== 'compressed')) {
+      return [] as SolvedInterpolatedPressureBlock[];
+    }
+    return interpolatedBlocks
+      .map((spec) => solveInterpolatedPressureBlock(baseTableData, spec, pressUnit))
+      .filter((b): b is SolvedInterpolatedPressureBlock => b !== null);
+  }, [baseTableData, interpolatedBlocks, pressUnit]);
+
+  const tableData = useMemo(() => {
+    if (
+      baseTableData &&
+      (baseTableData.type === 'superheated' || baseTableData.type === 'compressed') &&
+      solvedInterpolatedBlocks.length > 0
+    ) {
+      return {
+        ...baseTableData,
+        blocks: [...baseTableData.blocks, ...solvedInterpolatedBlocks.map((s) => s.block)],
+      };
+    }
+    return baseTableData;
+  }, [baseTableData, solvedInterpolatedBlocks]);
+
+  const baseBlockCount =
+    baseTableData && (baseTableData.type === 'superheated' || baseTableData.type === 'compressed')
+      ? baseTableData.blocks.length
+      : 0;
+
+  const solvedInterpBlockByIndex = useMemo(() => {
+    const map = new Map<number, SolvedInterpolatedPressureBlock>();
+    solvedInterpolatedBlocks.forEach((solved, idx) => {
+      map.set(baseBlockCount + idx, solved);
+    });
+    return map;
+  }, [solvedInterpolatedBlocks, baseBlockCount]);
+
+  const interpolatedBlockIndices = useMemo(
+    () => new Set<number>(solvedInterpBlockByIndex.keys()),
+    [solvedInterpBlockByIndex]
+  );
+
+  const orderedBlockIndices = useMemo(() => {
+    if (!tableData || (tableData.type !== 'superheated' && tableData.type !== 'compressed')) {
+      return [] as number[];
+    }
+    return getSortedBlockOrder(tableData.blocks);
+  }, [tableData]);
 
   const setTempUnit = useCallback((nextUnit: TempUnit) => {
     setRawTempUnit(prevUnit => {
@@ -807,6 +865,131 @@ export default function App() {
     });
   }, [tableData, solvedInterpolatedRows, tempUnit, pressUnit, updateInterpSpec, findRowEl]);
 
+  const handleAddInterpolatedPressure = useCallback((params: {
+    pressureMPa: number;
+    inputValue: string;
+    inputUnit: PressUnit;
+    afterBlockIndex: number;
+  }) => {
+    const id = `pblock-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newSpec: InterpolatedPressureBlockSpec = {
+      id,
+      pressureMPa: params.pressureMPa,
+      inputValue: params.inputValue,
+      inputUnit: params.inputUnit,
+      afterBlockIndex: params.afterBlockIndex,
+      showMoreDigits: false,
+      showAnalytic: false,
+    };
+    const nextBlockIdx = baseBlockCount + solvedInterpolatedBlocks.length;
+    setTableInterpolatedBlocks(prev => ({
+      ...prev,
+      [currentTableId]: [...(prev[currentTableId] || []), newSpec],
+    }));
+    setHighlightedBlockIdx(nextBlockIdx);
+    setTimeout(() => setHighlightedBlockIdx(prev => (prev === nextBlockIdx ? null : prev)), 2500);
+    requestAnimationFrame(() => {
+      blockRefs.current[nextBlockIdx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }, [currentTableId, baseBlockCount, solvedInterpolatedBlocks.length]);
+
+  const handleDeleteInterpolatedPressure = useCallback((blockIndex: number) => {
+    const solved = solvedInterpBlockByIndex.get(blockIndex);
+    if (!solved) return;
+    const specId = solved.spec.id;
+
+    const remapIndexSet = (set: Set<number> | undefined) => {
+      if (!set) return new Set<number>();
+      const next = new Set<number>();
+      for (const idx of set) {
+        if (idx === blockIndex) continue;
+        next.add(idx > blockIndex ? idx - 1 : idx);
+      }
+      return next;
+    };
+
+    const removedInterpRowIds = new Set(
+      (tableInterpolatedRows[currentTableId] || [])
+        .filter(r => r.blockIndex === blockIndex)
+        .map(r => r.id)
+    );
+
+    setTableInterpolatedBlocks(prev => ({
+      ...prev,
+      [currentTableId]: (prev[currentTableId] || []).filter(s => s.id !== specId),
+    }));
+    setTablePinnedBlocks(prev => ({ ...prev, [currentTableId]: remapIndexSet(prev[currentTableId]) }));
+    setTableTouchedBlocks(prev => ({ ...prev, [currentTableId]: remapIndexSet(prev[currentTableId]) }));
+    setTableCollapsedBlocks(prev => ({ ...prev, [currentTableId]: remapIndexSet(prev[currentTableId]) }));
+    setTableDisabledBlocks(prev => ({ ...prev, [currentTableId]: remapIndexSet(prev[currentTableId]) }));
+    setTableInterpolatedRows(prev => ({
+      ...prev,
+      [currentTableId]: (prev[currentTableId] || [])
+        .filter(r => r.blockIndex !== blockIndex)
+        .map(r => (r.blockIndex !== undefined && r.blockIndex > blockIndex ? { ...r, blockIndex: r.blockIndex - 1 } : r)),
+    }));
+    setTablePinnedRows(prev => {
+      const current = prev[currentTableId];
+      if (!current) return prev;
+      const next = new Set<string>();
+      for (const k of current) {
+        if (removedInterpRowIds.has(k)) continue;
+        const m = k.match(/^(\d+)-(\d+)$/);
+        if (m) {
+          const b = Number(m[1]);
+          if (b === blockIndex) continue;
+          next.add(b > blockIndex ? `${b - 1}-${m[2]}` : k);
+        } else {
+          next.add(k);
+        }
+      }
+      return { ...prev, [currentTableId]: next };
+    });
+  }, [currentTableId, solvedInterpBlockByIndex, tableInterpolatedRows]);
+
+  const handleToggleInterpBlockMoreDigits = useCallback((specId: string) => {
+    setTableInterpolatedBlocks(prev => ({
+      ...prev,
+      [currentTableId]: (prev[currentTableId] || []).map(s =>
+        s.id === specId ? { ...s, showMoreDigits: !s.showMoreDigits } : s
+      ),
+    }));
+  }, [currentTableId]);
+
+  const handleToggleInterpBlockAnalytic = useCallback((specId: string) => {
+    setTableInterpolatedBlocks(prev => ({
+      ...prev,
+      [currentTableId]: (prev[currentTableId] || []).map(s =>
+        s.id === specId ? { ...s, showAnalytic: !s.showAnalytic } : s
+      ),
+    }));
+  }, [currentTableId]);
+
+  const getDefaultBlankAfterIndex = useCallback((blockIndex?: number): number => {
+    if (!tableData) return 0;
+    if (tableData.type === 'superheated' || tableData.type === 'compressed') {
+      const bIdx = blockIndex ?? 0;
+      const rowCount = tableData.blocks[bIdx]?.rows.length ?? 0;
+      return rowCount >= 2 ? 0 : 0;
+    }
+    const rowCount = 'rows' in tableData ? tableData.rows.length : 0;
+    if (rowCount < 2) return 0;
+    const container = tableRef.current;
+    if (!container) return 0;
+    const headerBottom = container.getBoundingClientRect().top + 90;
+    const rows = container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]');
+    for (const tr of rows) {
+      const key = tr.getAttribute('data-row-key');
+      if (!key || !/^\d+$/.test(key)) continue;
+      const idx = Number(key);
+      if (idx >= rowCount - 1) continue;
+      if (tr.getBoundingClientRect().bottom >= headerBottom) {
+        return idx;
+      }
+    }
+    return 0;
+  }, [tableData]);
+
   const switchTable = (id: string) => {
     clearAllHover();
     setCurrentTableId(id);
@@ -871,8 +1054,11 @@ export default function App() {
     for (const list of Object.values(tableInterpolatedRows)) {
       if (list && list.length > 0) return true;
     }
+    for (const list of Object.values(tableInterpolatedBlocks)) {
+      if (list && list.length > 0) return true;
+    }
     return false;
-  }, [tableSelectedCols, tablePinnedTemps, tablePinnedRows, tablePinnedBlocks, tableInterpolatedRows]);
+  }, [tableSelectedCols, tablePinnedTemps, tablePinnedRows, tablePinnedBlocks, tableInterpolatedRows, tableInterpolatedBlocks]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
@@ -1506,6 +1692,79 @@ export default function App() {
       ]
     : [];
 
+  const renderInterpBlockInfoBar = (interpMeta: SolvedInterpolatedPressureBlock) => {
+    const wText = interpMeta.weight.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+    const showMore = Boolean(interpMeta.spec.showMoreDigits);
+    const showAnalytic = Boolean(interpMeta.spec.showAnalytic);
+
+    return (
+      <div className="bg-emerald-50/75 dark:bg-[#0a1c15] px-2.5 py-1.5 border-b border-emerald-200/80 dark:border-emerald-800/70 flex flex-col gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-emerald-900 dark:text-emerald-200 font-medium">
+            P = <span className="font-mono font-semibold">{interpMeta.p1Str}</span> ↔{' '}
+            <span className="font-mono font-semibold">{interpMeta.p2Str}</span> {pressUnit} · w ={' '}
+            <span className="font-mono">{wText}</span>
+          </span>
+          <div className="flex items-center gap-1 ml-auto">
+            <button
+              type="button"
+              onClick={() => handleToggleInterpBlockMoreDigits(interpMeta.spec.id)}
+              className={cn(
+                'px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer',
+                showMore
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+              )}
+              title="Show extra unrounded digits for intermediate calculations"
+            >
+              {showMore ? 'Col precision' : 'More digits'}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleToggleInterpBlockAnalytic(interpMeta.spec.id)}
+              className={cn(
+                'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer',
+                showAnalytic
+                  ? 'bg-emerald-600 text-white border-emerald-700'
+                  : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+              )}
+              title="Show linear pressure interpolation equations"
+            >
+              <FunctionSquare className="w-3 h-3" />
+              Analytic
+            </button>
+          </div>
+        </div>
+
+        {showAnalytic && (
+          <div className="bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800/70 rounded p-2 text-[11px] space-y-1.5 shadow-xs">
+            <div className="font-mono text-emerald-800 dark:text-emerald-300 border-b border-gray-100 dark:border-gray-800 pb-1 break-words whitespace-normal">
+              y(P, T) = y₁ + ((P − P₁) / (P₂ − P₁)) × (y₂ − y₁) &nbsp;|&nbsp; w = ({interpMeta.pDisplayStr} − {interpMeta.p1Str}) / ({interpMeta.p2Str} − {interpMeta.p1Str}) = {wText}
+            </div>
+            <div className="space-y-1 max-h-40 overflow-y-auto">
+              {interpMeta.rowsMeta.map((rm, idx) => {
+                const rowLabel = rm.row.isSaturationState
+                  ? 'Sat.'
+                  : `${formatTempDisplay(rm.row.T)} ${tUnitLabel}`;
+                return (
+                  <div key={idx} className="font-mono text-[10px] leading-snug text-gray-800 dark:text-gray-200 break-all">
+                    <span className="font-sans font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">
+                      T = {rowLabel}:
+                    </span>
+                    {isPropertyVisible('v') && <span className="mr-2">v: {rm.analytic.v}</span>}
+                    {isPropertyVisible('u') && <span className="mr-2">u: {rm.analytic.u}</span>}
+                    {isPropertyVisible('h') && <span className="mr-2">h: {rm.analytic.h}</span>}
+                    {isPropertyVisible('s') && <span>s: {rm.analytic.s}</span>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderIsobarBlockTable = (
     block: {
       rows: Array<{
@@ -1517,7 +1776,8 @@ export default function App() {
         s: ThermoValue;
       }>;
     },
-    bIdx: number
+    bIdx: number,
+    interpMeta?: SolvedInterpolatedPressureBlock
   ) => {
     const isobarVisibleCols: VisibleTableCol[] = [
       { id: 'T', label: `Temp (${tUnitLabel})` },
@@ -1527,6 +1787,7 @@ export default function App() {
       ...(isPropertyVisible('s') ? [{ id: 's', label: 's (kJ/kg·K)' }] : []),
     ];
     const blockInterpTrs = countInterpTrs(block.rows.length, bIdx);
+    const showMoreDigits = Boolean(interpMeta?.spec.showMoreDigits);
 
     return (
       <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
@@ -1548,6 +1809,17 @@ export default function App() {
             const isRowPinned = Boolean((tempStr && pinnedTemps.has(tempStr)) || pinnedRows.has(rKey));
             const isHighlighted = highlightedRowIndex === rKey;
             const isHovered = hoveredRow === rKey;
+            const rowFull = interpMeta?.rowsMeta[rIdx]?.fullPrecision;
+            const vText = showMoreDigits && rowFull ? rowFull.v : row.v.s;
+            const uText = showMoreDigits && rowFull ? rowFull.u : row.u.s;
+            const hText = showMoreDigits && rowFull ? rowFull.h : row.h.s;
+            const sText = showMoreDigits && rowFull ? rowFull.s : row.s.s;
+            const wrapVal = (text: string) =>
+              interpMeta ? (
+                <span className="italic text-emerald-950 dark:text-emerald-200">{text}</span>
+              ) : (
+                text
+              );
             return (
               <React.Fragment key={rIdx}>
                 <tr data-row-key={rKey} className="transition-colors bg-white dark:bg-gray-900">
@@ -1567,10 +1839,10 @@ export default function App() {
                     true
                   )}
                   <Td colId="T" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'T'} isColSelected={selectedCols.has('T')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{row.isSaturationState ? <span className="font-bold text-[#c13726] dark:text-red-400">Sat.</span> : formatTempDisplay(row.T)}</Td>
-                  {isPropertyVisible('v') && <Td colId="v" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'v'} isColSelected={selectedCols.has('v')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{row.v.s}</Td>}
-                  {isPropertyVisible('u') && <Td colId="u" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'u'} isColSelected={selectedCols.has('u')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{row.u.s}</Td>}
-                  {isPropertyVisible('h') && <Td colId="h" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'h'} isColSelected={selectedCols.has('h')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{row.h.s}</Td>}
-                  {isPropertyVisible('s') && <Td colId="s" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 's'} isColSelected={selectedCols.has('s')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{row.s.s}</Td>}
+                  {isPropertyVisible('v') && <Td colId="v" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'v'} isColSelected={selectedCols.has('v')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{wrapVal(vText)}</Td>}
+                  {isPropertyVisible('u') && <Td colId="u" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'u'} isColSelected={selectedCols.has('u')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{wrapVal(uText)}</Td>}
+                  {isPropertyVisible('h') && <Td colId="h" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 'h'} isColSelected={selectedCols.has('h')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{wrapVal(hText)}</Td>}
+                  {isPropertyVisible('s') && <Td colId="s" isRowHovered={isHovered} isPinned={isRowPinned} isHighlighted={isHighlighted} isColHovered={hoveredCol === 's'} isColSelected={selectedCols.has('s')} onMouseEnterCol={handleMouseEnterCol} onMouseLeaveCol={handleMouseLeaveCol}>{wrapVal(sText)}</Td>}
                   {renderCollapsedPropertyCells(rIdx, block.rows.length + blockInterpTrs)}
                 </tr>
                 {renderInterpRowsAfter(rIdx, isobarVisibleCols, collapsedPropertyColumns.length > 0, bIdx, true)}
@@ -1645,6 +1917,8 @@ export default function App() {
           mode={actionModalMode}
           onClose={() => setActionModalMode(null)}
           tableData={tableData}
+          baseTableData={baseTableData}
+          interpolatedBlockIndices={interpolatedBlockIndices}
           tempUnit={tempUnit}
           pressUnit={pressUnit}
           jumpValue={jumpValue}
@@ -1661,6 +1935,8 @@ export default function App() {
           isProgressive={isProgressive}
           progressiveCols={progressiveCols}
           onAddInterpolatedRow={handleAddInterpolatedRow}
+          onAddInterpolatedPressure={handleAddInterpolatedPressure}
+          getDefaultBlankAfterIndex={getDefaultBlankAfterIndex}
           activeSnippetRowCount={activeSnippetRowCount}
           onOpenSnippet={() => setIsSnippetOpen(true)}
         />
@@ -2419,24 +2695,36 @@ export default function App() {
                           <button onClick={() => setDisabledBlocks(new Set(tableData.blocks.map((_,i)=>i)))} className="text-xs text-gray-500 dark:text-gray-400 hover:underline cursor-pointer">Disable All</button>
                         </div>
                         <div className="overflow-y-auto p-2 flex flex-col gap-0.5">
-                          {tableData.blocks.map((b, bIdx) => (
-                            <label key={bIdx} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 p-1.5 rounded transition-colors">
-                              <input 
-                                type="checkbox" 
-                                checked={!disabledBlocks.has(bIdx)} 
-                                onChange={(e) => {
-                                  setDisabledBlocks(prev => {
-                                    const next = new Set(prev);
-                                    if (e.target.checked) next.delete(bIdx);
-                                    else next.add(bIdx);
-                                    return next;
-                                  });
-                                }}
-                                className="accent-[#c13726] dark:accent-red-500 w-4 h-4 cursor-pointer"
-                              />
-                              <span className="font-medium text-gray-700 dark:text-gray-200">P = {formatIsobarPress(b.P)}</span>
-                            </label>
-                          ))}
+                          {orderedBlockIndices.map((bIdx) => {
+                            const b = tableData.blocks[bIdx];
+                            if (!b) return null;
+                            const isSynth = interpolatedBlockIndices.has(bIdx);
+                            return (
+                              <label key={bIdx} className="flex items-center gap-2 text-sm cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 p-1.5 rounded transition-colors">
+                                <input 
+                                  type="checkbox" 
+                                  checked={!disabledBlocks.has(bIdx)} 
+                                  onChange={(e) => {
+                                    setDisabledBlocks(prev => {
+                                      const next = new Set(prev);
+                                      if (e.target.checked) next.delete(bIdx);
+                                      else next.add(bIdx);
+                                      return next;
+                                    });
+                                  }}
+                                  className="accent-[#c13726] dark:accent-red-500 w-4 h-4 cursor-pointer"
+                                />
+                                <span className="font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
+                                  <span>P = {formatIsobarPress(b.P)}</span>
+                                  {isSynth && (
+                                    <span className="px-1 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[9px]">
+                                      INTERPOLATED
+                                    </span>
+                                  )}
+                                </span>
+                              </label>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -2455,35 +2743,57 @@ export default function App() {
                         <h3 className="text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">Pinned Isobars</h3>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-                        {Array.from(pinnedBlocks).map(bIdx => {
+                        {Array.from(pinnedBlocks)
+                          .sort((a, b) => (tableData.blocks[a]?.P.v ?? 0) - (tableData.blocks[b]?.P.v ?? 0) || a - b)
+                          .map(bIdx => {
                           const block = tableData.blocks[bIdx];
                           if (!block) return null;
+                          const interpMeta = solvedInterpBlockByIndex.get(bIdx);
                           const isBlockHighlighted = highlightedBlockIdx === bIdx;
                           return (
                             <div 
                               key={`pinned-${bIdx}`} 
                               className={cn(
                                 "bg-white dark:bg-gray-900 border-2 rounded shadow-sm flex flex-col overflow-hidden transition-all duration-300 min-w-0 w-full",
+                                interpMeta && "border-dashed",
                                 isBlockHighlighted 
                                   ? "border-indigo-500 ring-4 ring-indigo-400 dark:border-indigo-400 dark:ring-indigo-500/60 shadow-xl" 
-                                  : "border-amber-300 dark:border-amber-600/70"
+                                  : interpMeta
+                                    ? "border-emerald-500/80 dark:border-emerald-600/80"
+                                    : "border-amber-300 dark:border-amber-600/70"
                               )}
                             >
-                               <div className="bg-amber-100 dark:bg-amber-950/70 px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b border-amber-200 dark:border-amber-800/60">
-                                 <span className="text-sm font-bold text-amber-900 dark:text-amber-200">
-                                   P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className="font-semibold text-amber-700 dark:text-amber-300 ml-1">({formatSatTemp(block.Tsat)})</span>}
+                               <div className={cn(
+                                 "px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b",
+                                 interpMeta
+                                   ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/70"
+                                   : "bg-amber-100 dark:bg-amber-950/70 border-amber-200 dark:border-amber-800/60"
+                               )}>
+                                 <span className={cn(
+                                   "text-sm font-bold flex flex-wrap items-center gap-1.5",
+                                   interpMeta ? "text-emerald-950 dark:text-emerald-100" : "text-amber-900 dark:text-amber-200"
+                                 )}>
+                                   {interpMeta && (
+                                     <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                                       INTERPOLATED
+                                     </span>
+                                   )}
+                                   <span>
+                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>({formatSatTemp(block.Tsat)})</span>}
+                                   </span>
                                  </span>
                                  <button onClick={() => {
                                    setPinnedBlocks(prev => { const n = new Set(prev); n.delete(bIdx); return n; });
-                                 }} className="p-1 hover:bg-amber-200 dark:hover:bg-amber-900/60 rounded text-amber-700 dark:text-amber-300 cursor-pointer" title="Unpin">
+                                 }} className={cn("p-1 rounded cursor-pointer", interpMeta ? "hover:bg-emerald-200/70 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300" : "hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300")} title="Unpin">
                                    <X className="w-4 h-4" />
                                  </button>
                                </div>
+                               {interpMeta && renderInterpBlockInfoBar(interpMeta)}
                                <div className="overflow-x-auto w-full">
-                                 {renderIsobarBlockTable(block, bIdx)}
+                                 {renderIsobarBlockTable(block, bIdx, interpMeta)}
                                </div>
                             </div>
-                          )
+                          );
                         })}
                       </div>
                     </div>
@@ -2494,8 +2804,10 @@ export default function App() {
                     <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">All Isobars</h3>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4">
-                      {tableData.blocks.map((block, bIdx) => {
-                        if (disabledBlocks.has(bIdx)) return null;
+                      {orderedBlockIndices.map((bIdx) => {
+                        const block = tableData.blocks[bIdx];
+                        if (!block || disabledBlocks.has(bIdx)) return null;
+                        const interpMeta = solvedInterpBlockByIndex.get(bIdx);
                         const isCollapsed = collapsedBlocks.has(bIdx);
                         const isPinned = pinnedBlocks.has(bIdx);
                         
@@ -2503,38 +2815,72 @@ export default function App() {
                         
                         return (
                           <div 
-                            key={bIdx} 
+                            key={interpMeta ? interpMeta.spec.id : bIdx} 
                             ref={el => { blockRefs.current[bIdx] = el; }}
                             className={cn(
-                              "bg-white dark:bg-gray-900 border rounded shadow-sm flex flex-col overflow-hidden transition-all duration-300 min-w-0 w-full", 
+                              "bg-white dark:bg-gray-900 rounded shadow-sm flex flex-col overflow-hidden transition-all duration-300 min-w-0 w-full", 
                               isCollapsed && "col-span-full",
-                              isBlockHighlighted ? "border-indigo-500 ring-4 ring-indigo-400 dark:border-indigo-400 dark:ring-indigo-500/60 shadow-xl" : "border-gray-200 dark:border-gray-800"
+                              interpMeta ? "border-2 border-dashed" : "border",
+                              isBlockHighlighted
+                                ? "border-indigo-500 ring-4 ring-indigo-400 dark:border-indigo-400 dark:ring-indigo-500/60 shadow-xl"
+                                : interpMeta
+                                  ? "border-emerald-500/80 dark:border-emerald-600/80"
+                                  : "border-gray-200 dark:border-gray-800"
                             )}
                           >
-                            <div className="bg-gray-50 dark:bg-gray-800/80 px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-800">
-                               <div className="flex items-center gap-2">
+                            <div className={cn(
+                              "px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b",
+                              interpMeta
+                                ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/70"
+                                : "bg-gray-50 dark:bg-gray-800/80 border-gray-200 dark:border-gray-800"
+                            )}>
+                               <div className="flex items-center gap-2 min-w-0">
                                  <button onClick={() => {
                                    setCollapsedBlocks(prev => { const n = new Set(prev); if(n.has(bIdx)) n.delete(bIdx); else n.add(bIdx); return n; });
-                                 }} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 cursor-pointer" title={isCollapsed ? "Expand" : "Collapse"}>
+                                 }} className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 cursor-pointer shrink-0" title={isCollapsed ? "Expand" : "Collapse"}>
                                    {isCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                                  </button>
-                                 <span className="text-sm font-bold text-gray-800 dark:text-gray-100">
-                                   P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className="font-semibold text-gray-500 dark:text-gray-400 ml-1">({formatSatTemp(block.Tsat)})</span>}
+                                 <span className={cn(
+                                   "text-sm font-bold flex flex-wrap items-center gap-1.5",
+                                   interpMeta ? "text-emerald-950 dark:text-emerald-100" : "text-gray-800 dark:text-gray-100"
+                                 )}>
+                                   {interpMeta && (
+                                     <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                                       INTERPOLATED
+                                     </span>
+                                   )}
+                                   <span>
+                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-emerald-700 dark:text-emerald-300" : "text-gray-500 dark:text-gray-400")}>({formatSatTemp(block.Tsat)})</span>}
+                                   </span>
                                  </span>
                                </div>
-                               <div className="flex items-center gap-1">
+                               <div className="flex items-center gap-1 shrink-0">
                                  <button onClick={() => {
                                    setPinnedBlocks(prev => { const n = new Set(prev); if(n.has(bIdx)) n.delete(bIdx); else n.add(bIdx); return n; });
                                  }} className={cn("p-1.5 rounded transition-colors cursor-pointer", isPinned ? "bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300" : "hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-400 dark:text-gray-500")} title={isPinned ? "Unpin block" : "Pin block to top"}>
                                    <Pin className="w-4 h-4" />
                                  </button>
+                                 {interpMeta && (
+                                   <button
+                                     type="button"
+                                     onClick={() => handleDeleteInterpolatedPressure(bIdx)}
+                                     className="p-1.5 rounded transition-colors cursor-pointer text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-100/70 dark:hover:bg-red-950/60"
+                                     title="Remove interpolated pressure block"
+                                     aria-label="Remove interpolated pressure block"
+                                   >
+                                     <Trash2 className="w-4 h-4" />
+                                   </button>
+                                 )}
                                </div>
                             </div>
                             
                             {!isCollapsed && (
-                              <div className="overflow-x-auto w-full">
-                                {renderIsobarBlockTable(block, bIdx)}
-                              </div>
+                              <>
+                                {interpMeta && renderInterpBlockInfoBar(interpMeta)}
+                                <div className="overflow-x-auto w-full">
+                                  {renderIsobarBlockTable(block, bIdx, interpMeta)}
+                                </div>
+                              </>
                             )}
                           </div>
                         );

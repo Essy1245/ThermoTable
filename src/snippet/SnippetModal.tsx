@@ -604,7 +604,7 @@ function buildRowGroups({
   if (tableData.type === 'superheated' || tableData.type === 'compressed') {
     const sortedBlocks = Array.from(activeBlockIdxs)
       .filter((bIdx) => bIdx >= 0 && bIdx < tableData.blocks.length)
-      .sort((a, b) => a - b);
+      .sort((a, b) => (tableData.blocks[a].P.v - tableData.blocks[b].P.v) || (a - b));
 
     const groups: SnippetRowGroup[] = [];
 

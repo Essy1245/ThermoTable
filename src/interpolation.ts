@@ -2,6 +2,9 @@ import { formatPressure } from './data/pressureUnits.ts';
 import type {
   SaturatedTableRow,
   SpecificHeatTempRow,
+  SuperheatedBlock,
+  SuperheatedTable,
+  SuperheatedTableRow,
   ThermoTableData,
   ThermoValue,
 } from './data/types.ts';
@@ -18,6 +21,36 @@ export interface InterpolatedRowSpec {
   showMoreDigits?: boolean;
   showAnalytic?: boolean;
   isEditing?: boolean;
+}
+
+export interface InterpolatedPressureBlockSpec {
+  id: string;
+  /** Target pressure stored canonically in MPa */
+  pressureMPa: number;
+  /** Raw user input string for display/analytic preservation */
+  inputValue: string;
+  /** Unit in which inputValue was entered */
+  inputUnit: PressUnit;
+  /** Lower bounding block index in the base table's blocks array */
+  afterBlockIndex: number;
+  showMoreDigits?: boolean;
+  showAnalytic?: boolean;
+}
+
+export interface SolvedInterpolatedPressureRow {
+  row: SuperheatedTableRow;
+  fullPrecision: { v: string; u: string; h: string; s: string };
+  analytic: { v: string; u: string; h: string; s: string };
+}
+
+export interface SolvedInterpolatedPressureBlock {
+  spec: InterpolatedPressureBlockSpec;
+  block: SuperheatedBlock;
+  weight: number;
+  p1Str: string;
+  p2Str: string;
+  pDisplayStr: string;
+  rowsMeta: SolvedInterpolatedPressureRow[];
 }
 
 export interface SolvedCell {
@@ -39,6 +72,7 @@ export interface SolvedInterpolatedRow {
   inputNumber?: number;
   weight?: number;
   isExtrapolated: boolean;
+  relocateGapIndex?: number;
   x1?: number;
   x1Str?: string;
   x2?: number;
@@ -414,12 +448,24 @@ export function solveInterpolatedRow(
     };
   }
 
+  const relocateGapIndex = isExtrapolated
+    ? findBoundingRowGap(
+        table,
+        spec.dominatingColId,
+        parsedNumber,
+        tempUnit,
+        pressUnit,
+        spec.blockIndex
+      )
+    : -1;
+
   return {
     spec,
     isValidInput: true,
     inputNumber: parsedNumber,
     weight,
     isExtrapolated,
+    relocateGapIndex,
     x1: x1Cell.v,
     x1Str: x1Cell.s,
     x2: x2Cell.v,
@@ -429,8 +475,47 @@ export function solveInterpolatedRow(
 }
 
 /**
- * Finds the best gap index `i` (between row `i` and `i + 1`) that brackets
- * `targetValue` in column `colId`, falling back to the nearest endpoint gap.
+ * Returns the minimum and maximum numeric display values for a column
+ * in the active table (or isobar block), or null if fewer than 2 numeric rows exist.
+ */
+export function getColumnValueRange(
+  table: ThermoTableData,
+  colId: string,
+  tempUnit: TempUnit,
+  pressUnit: PressUnit,
+  blockIndex?: number
+): { min: number; max: number; minStr: string; maxStr: string } | null {
+  const count = getTableRowCount(table, blockIndex);
+  if (count < 2) return null;
+
+  let min = Infinity;
+  let max = -Infinity;
+  let minStr = '';
+  let maxStr = '';
+  let seen = 0;
+
+  for (let i = 0; i < count; i++) {
+    const cell = getRowColumnDisplayValue(table, i, colId, tempUnit, pressUnit, blockIndex);
+    if (!cell) continue;
+    seen++;
+    if (cell.v < min) {
+      min = cell.v;
+      minStr = cell.s;
+    }
+    if (cell.v > max) {
+      max = cell.v;
+      maxStr = cell.s;
+    }
+  }
+
+  if (seen < 2) return null;
+  return { min, max, minStr, maxStr };
+}
+
+/**
+ * Finds the gap index `i` (between row `i` and `i + 1`) that brackets
+ * `targetValue` in column `colId`, or returns `-1` if `targetValue` is
+ * outside the range of all adjacent row pairs in that column.
  */
 export function findBoundingRowGap(
   table: ThermoTableData,
@@ -442,10 +527,7 @@ export function findBoundingRowGap(
 ): number {
   const count = getTableRowCount(table, blockIndex);
   if (count < 2) return -1;
-  if (!Number.isFinite(targetValue)) return 0;
-
-  let fallbackIndex = 0;
-  let bestEndpointDist = Infinity;
+  if (!Number.isFinite(targetValue)) return -1;
 
   for (let i = 0; i < count - 1; i++) {
     const a = getRowColumnDisplayValue(table, i, colId, tempUnit, pressUnit, blockIndex);
@@ -458,13 +540,222 @@ export function findBoundingRowGap(
     ) {
       return i;
     }
+  }
 
-    const endpointDist = Math.min(Math.abs(targetValue - a.v), Math.abs(targetValue - b.v));
-    if (endpointDist < bestEndpointDist) {
-      bestEndpointDist = endpointDist;
-      fallbackIndex = i;
+  return -1;
+}
+
+export function convertPressToMPa(value: number, unit: PressUnit): number {
+  if (unit === 'kPa') return value / 1000;
+  if (unit === 'bar') return value / 10;
+  return value;
+}
+
+export function getPressureBlockRange(
+  table: ThermoTableData,
+  pressUnit: PressUnit
+): { min: number; max: number; minStr: string; maxStr: string } | null {
+  if (table.type !== 'superheated' && table.type !== 'compressed') return null;
+  if (table.blocks.length < 2) return null;
+
+  let minBlock = table.blocks[0];
+  let maxBlock = table.blocks[0];
+  for (const b of table.blocks) {
+    if (b.P.v < minBlock.P.v) minBlock = b;
+    if (b.P.v > maxBlock.P.v) maxBlock = b;
+  }
+
+  const mult = pressUnit === 'kPa' ? 1000 : pressUnit === 'bar' ? 10 : 1;
+  return {
+    min: minBlock.P.v * mult,
+    max: maxBlock.P.v * mult,
+    minStr: formatPressure(minBlock.P, 'MPa', pressUnit),
+    maxStr: formatPressure(maxBlock.P, 'MPa', pressUnit),
+  };
+}
+
+/**
+ * Finds the adjacent base pressure block pair `(i, i + 1)` that strictly brackets
+ * `targetPressureMPa`, or detects an exact match with an existing pressure block.
+ */
+export function findBoundingPressureBlockGap(
+  table: ThermoTableData,
+  targetPressureMPa: number
+): { gapIndex: number; exactMatchIndex: number } {
+  if (
+    (table.type !== 'superheated' && table.type !== 'compressed') ||
+    table.blocks.length < 2 ||
+    !Number.isFinite(targetPressureMPa)
+  ) {
+    return { gapIndex: -1, exactMatchIndex: -1 };
+  }
+
+  for (let i = 0; i < table.blocks.length; i++) {
+    const p = table.blocks[i].P.v;
+    if (Math.abs(p - targetPressureMPa) <= Math.max(1e-9, Math.abs(p) * 1e-9)) {
+      return { gapIndex: -1, exactMatchIndex: i };
     }
   }
 
-  return fallbackIndex;
+  for (let i = 0; i < table.blocks.length - 1; i++) {
+    const p1 = table.blocks[i].P.v;
+    const p2 = table.blocks[i + 1].P.v;
+    if (
+      (targetPressureMPa > p1 && targetPressureMPa < p2) ||
+      (targetPressureMPa < p1 && targetPressureMPa > p2)
+    ) {
+      return { gapIndex: i, exactMatchIndex: -1 };
+    }
+  }
+
+  return { gapIndex: -1, exactMatchIndex: -1 };
+}
+
+export function getSortedBlockOrder(blocks: SuperheatedBlock[]): number[] {
+  return blocks
+    .map((_, idx) => idx)
+    .sort((a, b) => {
+      const diff = blocks[a].P.v - blocks[b].P.v;
+      return diff !== 0 ? diff : a - b;
+    });
+}
+
+function interpolateSuperheatedRowPair(
+  r1: SuperheatedTableRow,
+  r2: SuperheatedTableRow,
+  weight: number,
+  pDisplayStr: string,
+  p1Str: string,
+  p2Str: string,
+  isSaturationState: boolean
+): SolvedInterpolatedPressureRow | null {
+  const props = ['v', 'u', 'h', 's'] as const;
+  const solvedValues = {} as Record<(typeof props)[number], ThermoValue>;
+  const fullPrecision = {} as Record<(typeof props)[number], string>;
+  const analytic = {} as Record<(typeof props)[number], string>;
+
+  for (const prop of props) {
+    const y1 = r1[prop];
+    const y2 = r2[prop];
+    if (!isNumericThermoValue(y1) || !isNumericThermoValue(y2)) return null;
+    const val = y1.v + weight * (y2.v - y1.v);
+    if (!Number.isFinite(val)) return null;
+    const display = formatWithColumnPrecision(val, y1.s, y2.s);
+    const full = formatFullPrecision(val, y1.s, y2.s);
+    solvedValues[prop] = { v: val, s: display };
+    fullPrecision[prop] = full;
+    analytic[prop] =
+      `${y1.s} + ((${pDisplayStr} − ${p1Str}) / (${p2Str} − ${p1Str})) × (${y2.s} − ${y1.s}) = ${full}`;
+  }
+
+  return {
+    row: {
+      isSaturationState,
+      T: isSaturationState ? undefined : r1.T,
+      v: solvedValues.v,
+      u: solvedValues.u,
+      h: solvedValues.h,
+      s: solvedValues.s,
+    },
+    fullPrecision,
+    analytic,
+  };
+}
+
+export function solveInterpolatedPressureBlock(
+  table: SuperheatedTable,
+  spec: InterpolatedPressureBlockSpec,
+  pressUnit: PressUnit
+): SolvedInterpolatedPressureBlock | null {
+  const b1 = table.blocks[spec.afterBlockIndex];
+  const b2 = table.blocks[spec.afterBlockIndex + 1];
+  if (!b1 || !b2) return null;
+
+  const denom = b2.P.v - b1.P.v;
+  if (Math.abs(denom) < 1e-15) return null;
+  const weight = (spec.pressureMPa - b1.P.v) / denom;
+  if (!Number.isFinite(weight)) return null;
+
+  const cleanedInput = spec.inputValue.trim().replace(/,/g, '').replace(/−/g, '-');
+  const rawInputNum = Number(cleanedInput);
+  const pInputVal: ThermoValue = Number.isFinite(rawInputNum)
+    ? { v: rawInputNum, s: cleanedInput }
+    : { v: spec.pressureMPa, s: String(spec.pressureMPa) };
+
+  const pMPaStr = formatPressure(pInputVal, spec.inputUnit, 'MPa');
+  const pDisplayStr = formatPressure(pInputVal, spec.inputUnit, pressUnit);
+  const p1Str = formatPressure(b1.P, 'MPa', pressUnit);
+  const p2Str = formatPressure(b2.P, 'MPa', pressUnit);
+
+  const hasSat =
+    isNumericThermoValue(b1.Tsat) &&
+    isNumericThermoValue(b2.Tsat);
+
+  const Tsat: ThermoValue = hasSat
+    ? (() => {
+        const tVal = b1.Tsat.v + weight * (b2.Tsat.v - b1.Tsat.v);
+        return {
+          v: tVal,
+          s: formatWithColumnPrecision(tVal, b1.Tsat.s, b2.Tsat.s),
+        };
+      })()
+    : { v: Number.NaN, s: 'N/A' };
+
+  const rowsMeta: SolvedInterpolatedPressureRow[] = [];
+
+  // Interpolate Sat. row if both bounding blocks have a saturation state row
+  const sat1 = b1.rows.find((r) => r.isSaturationState);
+  const sat2 = b2.rows.find((r) => r.isSaturationState);
+  if (hasSat && sat1 && sat2) {
+    const solvedSat = interpolateSuperheatedRowPair(
+      sat1,
+      sat2,
+      weight,
+      pDisplayStr,
+      p1Str,
+      p2Str,
+      true
+    );
+    if (solvedSat) rowsMeta.push(solvedSat);
+  }
+
+  // Match common temperature rows between b1 and b2
+  const b2ByTemp = new Map<number, SuperheatedTableRow>();
+  for (const r2 of b2.rows) {
+    if (!r2.isSaturationState && r2.T && Number.isFinite(r2.T.v)) {
+      b2ByTemp.set(r2.T.v, r2);
+    }
+  }
+
+  for (const r1 of b1.rows) {
+    if (r1.isSaturationState || !r1.T || !Number.isFinite(r1.T.v)) continue;
+    const r2 = b2ByTemp.get(r1.T.v);
+    if (!r2) continue;
+    const solvedRow = interpolateSuperheatedRowPair(
+      r1,
+      r2,
+      weight,
+      pDisplayStr,
+      p1Str,
+      p2Str,
+      false
+    );
+    if (solvedRow) rowsMeta.push(solvedRow);
+  }
+
+  if (rowsMeta.length === 0) return null;
+
+  return {
+    spec,
+    block: {
+      P: { v: spec.pressureMPa, s: pMPaStr },
+      Tsat,
+      rows: rowsMeta.map((m) => m.row),
+    },
+    weight,
+    p1Str,
+    p2Str,
+    pDisplayStr,
+    rowsMeta,
+  };
 }
