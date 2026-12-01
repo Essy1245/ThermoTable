@@ -1624,7 +1624,7 @@ export default function App() {
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); onAddBelow(); }}
-            className="p-0.5 rounded text-emerald-600/80 dark:text-emerald-400/80 hover:text-emerald-700 dark:hover:text-emerald-200 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+            className="p-0.5 rounded text-gray-400 dark:text-gray-500 hover:text-[#c13726] dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition-colors cursor-pointer"
             title={addTitle}
             aria-label={addTitle}
           >
@@ -1698,9 +1698,9 @@ export default function App() {
     const showAnalytic = Boolean(interpMeta.spec.showAnalytic);
 
     return (
-      <div className="bg-emerald-50/75 dark:bg-[#0a1c15] px-2.5 py-1.5 border-b border-emerald-200/80 dark:border-emerald-800/70 flex flex-col gap-1.5 text-[11px]">
+      <div className="bg-gray-50 dark:bg-gray-900/90 px-2.5 py-1.5 border-b border-gray-200 dark:border-gray-800 flex flex-col gap-1.5 text-[11px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-emerald-900 dark:text-emerald-200 font-medium">
+          <span className="text-gray-700 dark:text-gray-300 font-medium">
             P = <span className="font-mono font-semibold">{interpMeta.p1Str}</span> ↔{' '}
             <span className="font-mono font-semibold">{interpMeta.p2Str}</span> {pressUnit} · w ={' '}
             <span className="font-mono">{wText}</span>
@@ -1712,8 +1712,8 @@ export default function App() {
               className={cn(
                 'px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer',
                 showMore
-                  ? 'bg-emerald-600 text-white border-emerald-700'
-                  : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                  ? 'bg-[#c13726] text-white border-[#a82e1f]'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
               )}
               title="Show extra unrounded digits for intermediate calculations"
             >
@@ -1725,8 +1725,8 @@ export default function App() {
               className={cn(
                 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer',
                 showAnalytic
-                  ? 'bg-emerald-600 text-white border-emerald-700'
-                  : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                  ? 'bg-[#c13726] text-white border-[#a82e1f]'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
               )}
               title="Show linear pressure interpolation equations"
             >
@@ -1737,8 +1737,8 @@ export default function App() {
         </div>
 
         {showAnalytic && (
-          <div className="bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800/70 rounded p-2 text-[11px] space-y-1.5 shadow-xs">
-            <div className="font-mono text-emerald-800 dark:text-emerald-300 border-b border-gray-100 dark:border-gray-800 pb-1 break-words whitespace-normal">
+          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded p-2 text-[11px] space-y-1.5 shadow-xs">
+            <div className="font-mono text-[#a82e1f] dark:text-red-300 border-b border-gray-100 dark:border-gray-800 pb-1 break-words whitespace-normal">
               y(P, T) = y₁ + ((P − P₁) / (P₂ − P₁)) × (y₂ − y₁) &nbsp;|&nbsp; w = ({interpMeta.pDisplayStr} − {interpMeta.p1Str}) / ({interpMeta.p2Str} − {interpMeta.p1Str}) = {wText}
             </div>
             <div className="space-y-1 max-h-40 overflow-y-auto">
@@ -1748,7 +1748,7 @@ export default function App() {
                   : `${formatTempDisplay(rm.row.T)} ${tUnitLabel}`;
                 return (
                   <div key={idx} className="font-mono text-[10px] leading-snug text-gray-800 dark:text-gray-200 break-all">
-                    <span className="font-sans font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">
+                    <span className="font-sans font-bold text-[#a82e1f] dark:text-red-300 mr-1.5">
                       T = {rowLabel}:
                     </span>
                     {isPropertyVisible('v') && <span className="mr-2">v: {rm.analytic.v}</span>}
@@ -1816,7 +1816,7 @@ export default function App() {
             const sText = showMoreDigits && rowFull ? rowFull.s : row.s.s;
             const wrapVal = (text: string) =>
               interpMeta ? (
-                <span className="italic text-emerald-950 dark:text-emerald-200">{text}</span>
+                <span className="italic text-gray-900 dark:text-gray-100">{text}</span>
               ) : (
                 text
               );
@@ -2717,7 +2717,7 @@ export default function App() {
                                 <span className="font-medium text-gray-700 dark:text-gray-200 flex items-center gap-1.5">
                                   <span>P = {formatIsobarPress(b.P)}</span>
                                   {isSynth && (
-                                    <span className="px-1 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[9px]">
+                                    <span className="px-1 py-0.5 rounded bg-[#c13726]/10 dark:bg-red-500/20 text-[#a82e1f] dark:text-red-300 font-bold uppercase tracking-wider text-[9px]">
                                       INTERPOLATED
                                     </span>
                                   )}
@@ -2759,32 +2759,32 @@ export default function App() {
                                 isBlockHighlighted 
                                   ? "border-indigo-500 ring-4 ring-indigo-400 dark:border-indigo-400 dark:ring-indigo-500/60 shadow-xl" 
                                   : interpMeta
-                                    ? "border-emerald-500/80 dark:border-emerald-600/80"
+                                    ? "border-[#c13726]/55 dark:border-red-500/50"
                                     : "border-amber-300 dark:border-amber-600/70"
                               )}
                             >
                                <div className={cn(
                                  "px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b",
                                  interpMeta
-                                   ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/70"
+                                   ? "bg-gray-100/90 dark:bg-gray-800/90 border-gray-200 dark:border-gray-700"
                                    : "bg-amber-100 dark:bg-amber-950/70 border-amber-200 dark:border-amber-800/60"
                                )}>
                                  <span className={cn(
                                    "text-sm font-bold flex flex-wrap items-center gap-1.5",
-                                   interpMeta ? "text-emerald-950 dark:text-emerald-100" : "text-amber-900 dark:text-amber-200"
+                                   interpMeta ? "text-gray-900 dark:text-gray-100" : "text-amber-900 dark:text-amber-200"
                                  )}>
                                    {interpMeta && (
-                                     <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                                     <span className="px-1.5 py-0.5 rounded bg-[#c13726]/10 dark:bg-red-500/20 text-[#a82e1f] dark:text-red-300 border border-[#c13726]/20 dark:border-red-500/30 font-bold uppercase tracking-wider text-[10px]">
                                        INTERPOLATED
                                      </span>
                                    )}
                                    <span>
-                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-emerald-700 dark:text-emerald-300" : "text-amber-700 dark:text-amber-300")}>({formatSatTemp(block.Tsat)})</span>}
+                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-gray-600 dark:text-gray-400" : "text-amber-700 dark:text-amber-300")}>({formatSatTemp(block.Tsat)})</span>}
                                    </span>
                                  </span>
                                  <button onClick={() => {
                                    setPinnedBlocks(prev => { const n = new Set(prev); n.delete(bIdx); return n; });
-                                 }} className={cn("p-1 rounded cursor-pointer", interpMeta ? "hover:bg-emerald-200/70 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300" : "hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300")} title="Unpin">
+                                 }} className={cn("p-1 rounded cursor-pointer", interpMeta ? "hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300" : "hover:bg-amber-200 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300")} title="Unpin">
                                    <X className="w-4 h-4" />
                                  </button>
                                </div>
@@ -2824,14 +2824,14 @@ export default function App() {
                               isBlockHighlighted
                                 ? "border-indigo-500 ring-4 ring-indigo-400 dark:border-indigo-400 dark:ring-indigo-500/60 shadow-xl"
                                 : interpMeta
-                                  ? "border-emerald-500/80 dark:border-emerald-600/80"
+                                  ? "border-[#c13726]/55 dark:border-red-500/50"
                                   : "border-gray-200 dark:border-gray-800"
                             )}
                           >
                             <div className={cn(
                               "px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center justify-between border-b",
                               interpMeta
-                                ? "bg-emerald-50 dark:bg-emerald-950/60 border-emerald-200 dark:border-emerald-800/70"
+                                ? "bg-gray-100/90 dark:bg-gray-800/90 border-gray-200 dark:border-gray-700"
                                 : "bg-gray-50 dark:bg-gray-800/80 border-gray-200 dark:border-gray-800"
                             )}>
                                <div className="flex items-center gap-2 min-w-0">
@@ -2842,15 +2842,15 @@ export default function App() {
                                  </button>
                                  <span className={cn(
                                    "text-sm font-bold flex flex-wrap items-center gap-1.5",
-                                   interpMeta ? "text-emerald-950 dark:text-emerald-100" : "text-gray-800 dark:text-gray-100"
+                                   interpMeta ? "text-gray-900 dark:text-gray-100" : "text-gray-800 dark:text-gray-100"
                                  )}>
                                    {interpMeta && (
-                                     <span className="px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                                     <span className="px-1.5 py-0.5 rounded bg-[#c13726]/10 dark:bg-red-500/20 text-[#a82e1f] dark:text-red-300 border border-[#c13726]/20 dark:border-red-500/30 font-bold uppercase tracking-wider text-[10px]">
                                        INTERPOLATED
                                      </span>
                                    )}
                                    <span>
-                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-emerald-700 dark:text-emerald-300" : "text-gray-500 dark:text-gray-400")}>({formatSatTemp(block.Tsat)})</span>}
+                                     P = {formatIsobarPress(block.P)} {block.Tsat.s !== 'N/A' && <span className={cn("font-semibold ml-1", interpMeta ? "text-gray-600 dark:text-gray-400" : "text-gray-500 dark:text-gray-400")}>({formatSatTemp(block.Tsat)})</span>}
                                    </span>
                                  </span>
                                </div>

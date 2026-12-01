@@ -104,16 +104,16 @@ export function InterpolatedRowGroup({
         ref={rowRef}
         className={`${
           isEditing
-            ? 'bg-emerald-50 dark:bg-[#102c21]'
-            : 'bg-emerald-50/70 dark:bg-[#0d241b]'
+            ? 'bg-red-50/45 dark:bg-[#1e1417]'
+            : 'bg-gray-50/90 dark:bg-gray-800/60'
         } transition-colors`}
       >
         <td
           data-pin-cell="true"
-          className={`px-1 py-1.5 border-t border-b border-dashed [border-left-style:solid] border-emerald-400/80 dark:border-emerald-700/70 border-l-4 border-l-emerald-500 sticky left-0 z-10 ${
+          className={`px-1 py-1.5 border-t border-b border-dashed [border-left-style:solid] border-gray-300 dark:border-gray-700 border-l-4 border-l-[#c13726] dark:border-l-red-500 sticky left-0 z-10 ${
             isEditing
-              ? 'bg-emerald-50 dark:bg-[#102c21]'
-              : 'bg-emerald-50/95 dark:bg-[#0d241b]'
+              ? 'bg-red-50/90 dark:bg-[#1e1417]'
+              : 'bg-gray-50 dark:bg-[#171c26]'
           } ${isHighlighted ? 'ring-1 ring-indigo-400' : ''}`}
         >
           <div className="flex items-center justify-center">
@@ -126,7 +126,7 @@ export function InterpolatedRowGroup({
               className={`p-1 rounded cursor-pointer transition-colors ${
                 isPinned
                   ? 'text-amber-700 bg-amber-200/90 dark:text-amber-300 dark:bg-amber-500/30 shadow-sm'
-                  : 'text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
+                  : 'text-gray-400 dark:text-gray-500 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/70 dark:hover:bg-gray-700/60'
               }`}
               title={isPinned ? 'Exclude interpolated row from snippet' : 'Include interpolated row in snippet'}
             >
@@ -170,21 +170,23 @@ export function InterpolatedRowGroup({
                     }
                   : undefined
               }
-              className={`px-1.5 py-1 text-xs font-mono tabular-nums whitespace-nowrap border-t border-b border-dashed [border-right-style:solid] border-emerald-400/80 dark:border-emerald-700/70 transition-colors ${
+              className={`px-1.5 py-1 text-xs font-mono tabular-nums whitespace-nowrap border-t border-b border-dashed [border-right-style:solid] border-gray-300 dark:border-gray-700 transition-colors ${
                 col.align === 'left' ? 'text-left' : 'text-right'
               } ${
                 col.isCategoryEnd
-                  ? 'border-r-2 border-r-emerald-300/80 dark:border-r-emerald-700/70'
-                  : 'border-r border-r-emerald-200/50 dark:border-r-emerald-800/40'
+                  ? 'border-r-2 border-r-gray-300 dark:border-r-gray-700'
+                  : 'border-r border-r-gray-200/80 dark:border-r-gray-800'
               } ${
                 isKnown
-                  ? 'bg-emerald-100/90 dark:bg-emerald-900/45'
+                  ? isEditing
+                    ? 'bg-red-50/80 dark:bg-red-950/35'
+                    : 'bg-gray-100/90 dark:bg-gray-800/90'
                   : isColSel
                     ? `bg-red-100/70 dark:bg-[#3b1d2b]/70 ${isEditing ? 'cursor-pointer' : ''}`
                     : isColHov
-                      ? `bg-emerald-100/60 dark:bg-emerald-900/30 ${isEditing ? 'cursor-pointer' : ''}`
+                      ? `bg-red-50/60 dark:bg-gray-800/80 ${isEditing ? 'cursor-pointer' : ''}`
                       : isEditing
-                        ? 'cursor-pointer hover:bg-emerald-100/60 dark:hover:bg-emerald-900/25'
+                        ? 'cursor-pointer hover:bg-red-50/60 dark:hover:bg-gray-800/80'
                         : ''
               }`}
               title={
@@ -199,7 +201,7 @@ export function InterpolatedRowGroup({
             >
               {isKnown && isEditing ? (
                 <div className="flex items-center justify-end gap-1">
-                  <span className="text-[9px] font-sans font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                  <span className="text-[9px] font-sans font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-[#c13726] text-white shrink-0">
                     Known
                   </span>
                   <input
@@ -216,15 +218,15 @@ export function InterpolatedRowGroup({
                     onFocus={(e) => e.target.select()}
                     placeholder="Value..."
                     aria-label={`Known value for ${col.label}`}
-                    className="w-20 sm:w-24 px-1.5 py-0.5 text-right text-xs font-semibold font-mono tabular-nums bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-2 border-emerald-500 rounded focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                    className="w-20 sm:w-24 px-1.5 py-0.5 text-right text-xs font-semibold font-mono tabular-nums bg-white dark:bg-gray-900 text-gray-900 dark:text-white border-2 border-[#c13726] dark:border-red-500 rounded focus:outline-none focus:ring-2 focus:ring-red-400"
                   />
                 </div>
               ) : isKnown ? (
                 <div className="flex items-center justify-end gap-1">
-                  <span className="text-[9px] font-sans font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/25 text-emerald-800 dark:text-emerald-200 border border-emerald-400/60 dark:border-emerald-500/40 shrink-0">
+                  <span className="text-[9px] font-sans font-bold uppercase tracking-wider px-1 py-0.5 rounded bg-gray-200/90 dark:bg-gray-700 text-gray-800 dark:text-gray-200 border border-gray-300 dark:border-gray-600 shrink-0">
                     Known
                   </span>
-                  <span className="font-bold text-emerald-950 dark:text-emerald-100">
+                  <span className="font-bold text-gray-900 dark:text-white">
                     {lockedKnownText}
                   </span>
                 </div>
@@ -232,8 +234,8 @@ export function InterpolatedRowGroup({
                 <span
                   className={
                     solved.isValidInput && solvedCell
-                      ? 'italic font-semibold text-emerald-950 dark:text-emerald-200'
-                      : 'text-emerald-700/50 dark:text-emerald-400/50'
+                      ? 'italic font-semibold text-gray-900 dark:text-gray-100'
+                      : 'text-gray-400 dark:text-gray-500'
                   }
                 >
                   {valueText}
@@ -244,16 +246,16 @@ export function InterpolatedRowGroup({
         })}
 
         {hasTrailingSpacer && (
-          <td className="bg-emerald-50/40 dark:bg-[#0d241b] border-t border-b border-dashed border-emerald-400/80 dark:border-emerald-700/70 p-0" />
+          <td className="bg-gray-50/70 dark:bg-gray-800/40 border-t border-b border-dashed border-gray-300 dark:border-gray-700 p-0" />
         )}
       </tr>
 
       {/* Companion Info / Precision / Analytic Formula Bar */}
-      <tr className="bg-emerald-50/55 dark:bg-[#0a1c15]">
-        <td className="sticky left-0 z-10 bg-emerald-50/90 dark:bg-[#0a1c15] border-b border-dashed [border-left-style:solid] border-emerald-400/80 dark:border-emerald-700/70 border-l-4 border-l-emerald-500" />
+      <tr className="bg-gray-100/75 dark:bg-gray-900/90">
+        <td className="sticky left-0 z-10 bg-gray-100 dark:bg-gray-900 border-b border-dashed [border-left-style:solid] border-gray-300 dark:border-gray-700 border-l-4 border-l-[#c13726] dark:border-l-red-500" />
         <td
           colSpan={visibleCols.length + (hasTrailingSpacer ? 1 : 0)}
-          className="border-b border-dashed border-emerald-400/80 dark:border-emerald-700/70 p-0"
+          className="border-b border-dashed border-gray-300 dark:border-gray-700 p-0"
         >
           <div
             className={`sticky left-14 w-fit ${
@@ -269,30 +271,30 @@ export function InterpolatedRowGroup({
                   Editing
                 </span>
               ) : (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-600/15 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold uppercase tracking-wider text-[10px]">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-[#c13726]/10 dark:bg-red-500/20 text-[#a82e1f] dark:text-red-300 border border-[#c13726]/20 dark:border-red-500/30 font-bold uppercase tracking-wider text-[10px]">
                   INTERPOLATED
                 </span>
               )}
 
-              <span className="text-emerald-900 dark:text-emerald-200 font-medium">
+              <span className="text-gray-700 dark:text-gray-300 font-medium">
                 {solved.isValidInput && weightText ? (
                   <>
-                    Known: <strong>{knownCol?.label ?? spec.dominatingColId}</strong> · w ={' '}
+                    Known: <strong className="text-gray-900 dark:text-gray-100">{knownCol?.label ?? spec.dominatingColId}</strong> · w ={' '}
                     <span className="font-mono">{weightText}</span>
                     {!compactCard && !isEditing && (
-                      <span className="text-emerald-700/80 dark:text-emerald-300/70 ml-1">
+                      <span className="text-gray-500 dark:text-gray-400 ml-1">
                         ({solved.x1Str} ↔ {solved.x2Str})
                       </span>
                     )}
                     {!compactCard && isEditing && (
-                      <span className="text-emerald-700/80 dark:text-emerald-300/70 ml-1">
+                      <span className="text-gray-500 dark:text-gray-400 ml-1">
                         (click any cell to change known parameter)
                       </span>
                     )}
                   </>
                 ) : isEditing ? (
                   <>
-                    Enter decimals in <strong>{knownCol?.label ?? spec.dominatingColId}</strong> or tap any cell to switch known parameter
+                    Enter decimals in <strong className="text-gray-900 dark:text-gray-100">{knownCol?.label ?? spec.dominatingColId}</strong> or tap any cell to switch known parameter
                   </>
                 ) : (
                   <>No value entered — click Edit to enter a known value</>
@@ -327,7 +329,7 @@ export function InterpolatedRowGroup({
                     <button
                       type="button"
                       onClick={() => onSetEditing(spec.id, false)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white border border-emerald-700 text-[10px] font-semibold transition-colors cursor-pointer shadow-xs"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#c13726] hover:bg-[#a82e1f] text-white border border-[#a82e1f] text-[10px] font-semibold transition-colors cursor-pointer shadow-xs"
                       title="Lock row values and exit edit mode"
                     >
                       <Check className="w-3 h-3" />
@@ -352,8 +354,8 @@ export function InterpolatedRowGroup({
                           onClick={() => onToggleMoreDigits(spec.id)}
                           className={`px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer ${
                             spec.showMoreDigits
-                              ? 'bg-emerald-600 text-white border-emerald-700'
-                              : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                              ? 'bg-[#c13726] text-white border-[#a82e1f]'
+                              : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
                           }`}
                           title="Show extra unrounded digits for intermediate calculations"
                         >
@@ -364,8 +366,8 @@ export function InterpolatedRowGroup({
                           onClick={() => onToggleAnalytic(spec.id)}
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-semibold transition-colors cursor-pointer ${
                             spec.showAnalytic
-                              ? 'bg-emerald-600 text-white border-emerald-700'
-                              : 'bg-white dark:bg-gray-900 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                              ? 'bg-[#c13726] text-white border-[#a82e1f]'
+                              : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800'
                           }`}
                           title="Show step-by-step linear interpolation equation"
                         >
@@ -389,8 +391,8 @@ export function InterpolatedRowGroup({
             </div>
 
             {spec.showAnalytic && solved.isValidInput && (
-              <div className="bg-white dark:bg-gray-900 border border-emerald-200 dark:border-emerald-800/70 rounded p-2 text-xs space-y-1.5 shadow-sm">
-                <div className="font-mono text-[11px] text-emerald-800 dark:text-emerald-300 border-b border-gray-100 dark:border-gray-800 pb-1 break-words whitespace-normal">
+              <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded p-2 text-xs space-y-1.5 shadow-sm">
+                <div className="font-mono text-[11px] text-[#a82e1f] dark:text-red-300 border-b border-gray-100 dark:border-gray-800 pb-1 break-words whitespace-normal">
                   y = y₁ + ((x − x₁) / (x₂ − x₁)) × (y₂ − y₁) &nbsp;|&nbsp; w = ({spec.inputValue.trim()} −{' '}
                   {solved.x1Str}) / ({solved.x2Str} − {solved.x1Str}) = {weightText}
                 </div>
@@ -404,7 +406,7 @@ export function InterpolatedRowGroup({
                         className="flex items-start justify-between gap-2 font-mono text-[11px] leading-snug text-gray-800 dark:text-gray-200"
                       >
                         <div className="break-all whitespace-normal">
-                          <span className="font-sans font-bold text-emerald-700 dark:text-emerald-400 mr-1.5">
+                          <span className="font-sans font-bold text-[#a82e1f] dark:text-red-300 mr-1.5">
                             {col.label}:
                           </span>
                           <span>{cell.analyticSubstituted}</span>
@@ -416,7 +418,7 @@ export function InterpolatedRowGroup({
                           title={`Copy full precision (${cell.fullPrecision})`}
                         >
                           {copiedKey === col.id ? (
-                            <Check className="w-3 h-3 text-emerald-600" />
+                            <Check className="w-3 h-3 text-[#c13726] dark:text-red-400" />
                           ) : (
                             <Copy className="w-3 h-3" />
                           )}
@@ -738,7 +740,7 @@ export function ActionMenuModal({
 
           {isProgressive && rowsInBlock.length >= 2 && (
             <div className="space-y-2.5 pb-3 border-b border-gray-200 dark:border-gray-800">
-              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#c13726] dark:text-red-400">
                 <Plus className="w-3.5 h-3.5" />
                 Interpolation Solver
               </div>
@@ -750,7 +752,7 @@ export function ActionMenuModal({
                     onClick={() => setInterpTab('row')}
                     className={`py-1.5 px-2 rounded cursor-pointer transition-colors ${
                       activeTab === 'row'
-                        ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        ? 'bg-white dark:bg-gray-900 text-[#c13726] dark:text-red-400 shadow-xs'
                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                     }`}
                   >
@@ -761,7 +763,7 @@ export function ActionMenuModal({
                     onClick={() => setInterpTab('pressure')}
                     className={`py-1.5 px-2 rounded cursor-pointer transition-colors ${
                       activeTab === 'pressure'
-                        ? 'bg-white dark:bg-gray-900 text-emerald-700 dark:text-emerald-300 shadow-xs'
+                        ? 'bg-white dark:bg-gray-900 text-[#c13726] dark:text-red-400 shadow-xs'
                         : 'text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                     }`}
                   >
@@ -852,9 +854,9 @@ export function ActionMenuModal({
                       </span>
                     </div>
                   ) : boundingGap >= 0 && bracketRow1 && bracketRow2 ? (
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
-                      Will place between <span className="font-mono font-semibold">{bracketRow1.s}</span> and{' '}
-                      <span className="font-mono font-semibold">{bracketRow2.s}</span>
+                    <p className="text-xs text-gray-700 dark:text-gray-300">
+                      Will place between <span className="font-mono font-semibold text-gray-900 dark:text-white">{bracketRow1.s}</span> and{' '}
+                      <span className="font-mono font-semibold text-gray-900 dark:text-white">{bracketRow2.s}</span>
                       {colUnitSuffix}.
                     </p>
                   ) : colRange ? (
@@ -871,14 +873,14 @@ export function ActionMenuModal({
                       type="button"
                       onClick={handleInsert}
                       disabled={!hasValidNum || boundingGap < 0}
-                      className="flex-1 py-2 px-3 rounded-md text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
+                      className="flex-1 py-2 px-3 rounded-md text-sm font-semibold bg-[#c13726] hover:bg-[#a82e1f] disabled:bg-[#c13726]/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
                     >
                       Insert &amp; Solve Row
                     </button>
                     <button
                       type="button"
                       onClick={handleInsertBlank}
-                      className="py-2 px-3 rounded-md text-sm font-semibold border border-emerald-600/60 dark:border-emerald-500/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer transition-colors"
+                      className="py-2 px-3 rounded-md text-sm font-semibold border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer transition-colors"
                     >
                       Add Blank Row
                     </button>
@@ -948,13 +950,13 @@ export function ActionMenuModal({
                       </span>
                     </div>
                   ) : canAddPressure && pressBracket1 && pressBracket2 ? (
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                    <p className="text-xs text-gray-700 dark:text-gray-300">
                       Will interpolate between{' '}
-                      <span className="font-mono font-semibold">
+                      <span className="font-mono font-semibold text-gray-900 dark:text-white">
                         P = {pressBracket1} {activePressUnit}
                       </span>{' '}
                       and{' '}
-                      <span className="font-mono font-semibold">
+                      <span className="font-mono font-semibold text-gray-900 dark:text-white">
                         P = {pressBracket2} {activePressUnit}
                       </span>
                       .
@@ -970,7 +972,7 @@ export function ActionMenuModal({
                     type="button"
                     onClick={handleInsertPressure}
                     disabled={!canAddPressure}
-                    className="w-full py-2 px-3 rounded-md text-sm font-semibold bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-600/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
+                    className="w-full py-2 px-3 rounded-md text-sm font-semibold bg-[#c13726] hover:bg-[#a82e1f] disabled:bg-[#c13726]/40 disabled:cursor-not-allowed text-white cursor-pointer transition-colors"
                   >
                     Add Interpolated Pressure
                   </button>
