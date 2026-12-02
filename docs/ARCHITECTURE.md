@@ -1,6 +1,6 @@
-# TabTab: System Architecture & Agent Guide
+# Tabs: System Architecture & Agent Guide
 
-This document is the definitive engineering reference for TabTab (`thermo-table`). It describes the application's architecture, data models, state management, UI layout engine, canvas image generation subsystem, and development invariants.
+This document is the definitive engineering reference for Tabs (`tabs`). It describes the application's architecture, data models, state management, UI layout engine, canvas image generation subsystem, and development invariants.
 
 > [!NOTE]
 > Downstream AI agents and developers should read this document before making architectural changes or extending the table viewing, selection, and snippet generation features.
@@ -9,7 +9,7 @@ This document is the definitive engineering reference for TabTab (`thermo-table`
 
 ## 1. High-Level Overview
 
-TabTab is an interactive, high-performance reference application for standard engineering thermodynamic property tables (SI units). It enables mechanical and chemical engineers, students, and researchers to:
+Tabs is an interactive, high-performance reference application for standard engineering thermodynamic property tables (SI units). It enables mechanical and chemical engineers, students, and researchers to:
 1. Instantly navigate between 17 thermodynamic tables across 4 distinct topologies (Saturated, Superheated/Compressed, Ideal Gas Air, Molar Ideal Gases).
 2. Jump directly to temperatures or pressures via unit-aware lookup (<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>K</kbd>) with automatic row highlight.
 3. Highlight/pin specific rows, temperatures, and properties across tables with isolated, per-table state.
@@ -22,9 +22,11 @@ TabTab is an interactive, high-performance reference application for standard en
 
 ```
 .
-├── DEPLOYMENT.md                        # Static deployment guide (Vercel, Netlify, GitHub Pages)
-├── ARCHITECTURE.md                      # This architecture & agent guide
-├── README.md                            # Project overview, installation, and user features
+├── docs/                                # Developer and agent guides, setup, deployment, data audit
+│   ├── ARCHITECTURE.md                   # This architecture & agent guide
+│   └── DATA_STRUCTURES.md                # Data schema & numeric extraction rules
+├── README.md                            # User-facing overview and quick start
+├── public/guide/                        # Visual user guide and real app screenshots
 ├── Property_Tables_SI.pdf               # Authoritative textbook reference source
 ├── package.json                         # Dependencies (React 19, Tailwind v4, Vite 8, oxlint)
 ├── src/
@@ -34,7 +36,6 @@ TabTab is an interactive, high-performance reference application for standard en
 │   ├── data/
 │   │   ├── types.ts                     # Discriminated union types for all table formats
 │   │   ├── tablesMeta.ts                # Metadata registry (names, substances, types, descriptions)
-│   │   ├── DATA_STRUCTURES.md           # Data schema & numeric extraction rules
 │   │   └── tables/                      # 17 standalone table data files (A-4 through A-25)
 │   │       ├── tableA4.ts ... tableA25.ts
 │   │       └── index.ts                 # Master table retrieval (`getTableData(id)`)
@@ -58,7 +59,7 @@ export interface ThermoValue {
 **Agent Rule:** Never convert `ThermoValue` into a plain number in state. Plain floats drop trailing zeros (e.g. `0.001000` becomes `0.001`), violating textbook significant figures.
 
 ### Table Categories (`ThermoTableData` Discriminated Union)
-Tables belong to one of four topologies defined in [`src/data/types.ts`](file:///home/sungc/Documents/antigravity/fearless-hypatia/src/data/types.ts):
+Tables belong to one of four topologies defined in [`src/data/types.ts`](../src/data/types.ts):
 
 | Topology | Key Tables | Structure | Key Invariant |
 | :--- | :--- | :--- | :--- |
@@ -211,7 +212,7 @@ Inside `SnippetModalDialog`:
 
 ## 7. Tooling & Verification Commands
 
-TabTab enforces zero-warning TypeScript compilation and ultra-fast linting:
+Tabs enforces zero-warning TypeScript compilation and ultra-fast linting:
 
 | Command | Tool | Purpose |
 | :--- | :--- | :--- |
@@ -224,7 +225,7 @@ TabTab enforces zero-warning TypeScript compilation and ultra-fast linting:
 
 ## 8. Checklist for Future Modifications
 
-When making changes to TabTab:
+When making changes to Tabs:
 - [ ] **Preserve `ThermoValue` shape**: Never replace `{ v: number, s: string }` with raw numbers.
 - [ ] **Scope state per table**: Any new selection or display toggle must be stored under `Record<string, ...>` keyed by `currentTableId`.
 - [ ] **Respect the <kbd>Tab</kbd> shortcut**: The table switcher shortcut is central to the app's identity. Never intercept <kbd>Tab</kbd> without checking `if (isSnippetOpen) return;`.

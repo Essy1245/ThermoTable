@@ -1,6 +1,6 @@
 # Deployment Guide
 
-TabTab is a static client-side React application built with Vite. It requires no backend or database and can be hosted on any static web hosting provider (e.g., Vercel, Netlify, GitHub Pages, Cloudflare Pages, AWS S3).
+Tabs is a static client-side React application built with Vite. It requires no backend or database and can be hosted on any static web hosting provider (e.g., Vercel, Netlify, GitHub Pages, Cloudflare Pages, AWS S3).
 
 ## 1. Build the Project
 

@@ -2063,6 +2063,15 @@ export default function App() {
                     <Info className="w-3 h-3" />
                     <ChevronDown className={cn("w-3 h-3 transition-transform", isDescOpen && "rotate-180")} />
                   </button>
+                  <a
+                    href="./guide/index.html"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Open visual guide (new tab)"
+                    className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] sm:text-xs font-medium bg-white/15 hover:bg-white/25 text-white border border-white/25 leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    Guide
+                  </a>
                 </div>
               </div>
 

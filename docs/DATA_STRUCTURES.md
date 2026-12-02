@@ -1,6 +1,6 @@
 # Thermodynamic Tables Data Structures
 
-This document outlines the data structures, typings, and conventions used to represent the 17 thermodynamic tables in the `thermo-table` project.
+This document outlines the data structures, typings, and conventions used to represent the 17 thermodynamic tables in the `tabs` project.
 
 ## Core Principle: Exact Decimal Preservation
 

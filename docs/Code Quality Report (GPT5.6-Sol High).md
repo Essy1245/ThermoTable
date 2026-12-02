@@ -1,6 +1,6 @@
-# ThermoTable Code Quality and Optimization Report
+# Tabs Code Quality and Optimization Report
 
-**Project reviewed:** `ThermoTable`  
+**Project reviewed:** `Tabs`<br>
 **Review model:** GPT-5.6-Sol High  
 **Review date:** October 29, 2026  
 **Scope:** Static code review, architecture review, lint, TypeScript build, and production bundle inspection
@@ -20,7 +20,7 @@ Together, these changes should materially reduce initial download and parse cost
 
 ## Architecture Overview
 
-TabTab is a client-side React 19 application built with Vite and Tailwind CSS. Its thermodynamic data is stored as statically typed TypeScript objects under `src/data/tables`.
+Tabs is a client-side React 19 application built with Vite and Tailwind CSS. Its thermodynamic data is stored as statically typed TypeScript objects under `src/data/tables`.
 
 The main application component currently manages:
 

@@ -496,26 +496,19 @@ export async function renderSnippetCanvas(
         ctx.textBaseline = 'middle';
         ctx.fillText(block.blockTitle, trackLeftX + 8, trackCurY + blockSubheaderH / 2);
 
-        trackCurY += blockSubheaderH - 2;
+        trackCurY += blockSubheaderH;
+      }
 
-        // Thin red line below block header
+      // The banner already separates the first untitled block. Other headers
+      // need one rule, shared with the block subheader when present.
+      if (bIdx > 0 || block.blockTitle || config.note) {
         ctx.strokeStyle = PALETTE.rule;
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.moveTo(trackLeftX, trackCurY);
         ctx.lineTo(trackRightX, trackCurY);
         ctx.stroke();
-
-        trackCurY += 2;
       }
-
-      // Top Red Rule above Column Headers
-      ctx.strokeStyle = PALETTE.rule;
-      ctx.lineWidth = 1.25;
-      ctx.beginPath();
-      ctx.moveTo(trackLeftX, trackCurY);
-      ctx.lineTo(trackRightX, trackCurY);
-      ctx.stroke();
 
       // Column Headers for this block
       const headerBaselineY = trackCurY + headerRowH * 0.66;

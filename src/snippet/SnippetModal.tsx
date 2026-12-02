@@ -1449,7 +1449,7 @@ function SnippetModalDialog({
     const a = document.createElement('a');
     a.href = previewUrl;
     const cleanId = tableMeta.id.toLowerCase();
-    a.download = `thermo-table-${cleanId}-snippet.png`;
+    a.download = `tabs-${cleanId}-snippet.png`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -1523,7 +1523,7 @@ function SnippetModalDialog({
       try {
         const file = new File(
           [renderResult.blob],
-          `thermo-table-${tableMeta.id.toLowerCase()}-snippet.png`,
+          `tabs-${tableMeta.id.toLowerCase()}-snippet.png`,
           { type: 'image/png' }
         );
         if (!navigator.canShare || navigator.canShare({ files: [file] })) {

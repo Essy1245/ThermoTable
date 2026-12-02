@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F7FF">
+  <meta name="description" content="A visual guide to Tabs: find thermodynamic properties, interpolate between rows, and export clean table snippets.">
+  <title>How to use Tabs · Visual guide</title>
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg">
+  <link rel="preconnect" href="https://api.fontshare.com">
+  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@900,700,500,400&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="guide.css">
+  <script src="guide.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to guide</a>
+  <header class="masthead">
+    <a class="brand" href="../" aria-label="Tabs home"><img class="brand-mark" src="../favicon.svg" width="32" height="32" alt="">Tabs<span class="brand-divider"></span><span class="brand-caption">The visual guide</span></a>
+    <nav aria-label="Main navigation"><a class="quiet-link" href="https://github.com/Essy1245/ThermoTable">GitHub <span aria-hidden="true">↗</span></a><a class="button" href="../">Open Tabs <span aria-hidden="true">↗</span></a></nav>
+  </header>
+  <main id="main">
+    <div class="intro"><h1>Using Tabs</h1><p>Look up properties, interpolate between rows, and export selected values.</p><p class="image-instructions">On phones, swipe screenshots sideways to read them, or tap to enlarge.</p></div>
+    <div class="guide-layout">
+      <aside class="chapter-sidebar"><p class="eyebrow">IN THIS GUIDE</p><nav class="contents" aria-label="Guide sections">
+        <a href="#controls" aria-current="location"><span>01</span>Meet the controls</a><a href="#find"><span>02</span>Choose &amp; jump</a><a href="#select"><span>03</span>Select &amp; compare</a><a href="#interpolate"><span>04</span>Interpolate</a><a href="#snippet"><span>05</span>Make a snippet</a><a href="#mobile"><span>06</span>On your phone</a>
+      </nav></aside>
+      <div class="chapters">
+    <section id="controls">
+      <div class="section-heading"><span class="step">01</span><div><h2>Controls</h2></div></div>
+      <p>Start at the top for navigation and actions. Look inside the table for units, property visibility, and highlighting.</p>
+      <div class="screenshot-showcase">
+        <div class="showcase-toolbar"><span class="caption-label">THE TABLE WORKSPACE</span><div class="view-switch" role="tablist" aria-label="Screenshot device" hidden><button type="button" role="tab" id="desktop-tab" aria-controls="desktop-view" aria-selected="true" data-view="desktop">Desktop</button><button type="button" role="tab" id="mobile-tab" aria-controls="mobile-view" aria-selected="false" tabindex="-1" data-view="mobile">Mobile</button></div></div>
+        <div id="desktop-view" role="tabpanel" aria-labelledby="desktop-tab">      <a class="image-link screenshot" href="images/overview.png" style="--image-width:1440px" aria-label="Open the annotated table screenshot at full size"><img class="wide" src="images/overview.png" width="1440" height="490" alt="Tabs A-4 with numbered markers beneath the table switcher, jump input, plus button, crop button, row highlighter, and column highlighter."></a>
+<p class="image-hint">Markers correspond to the controls below.</p></div>
+        <div id="mobile-view" role="tabpanel" aria-labelledby="mobile-tab" hidden><div class="mobile-demo"><a href="images/mobile-table.png" class="screenshot" style="--image-width:390px"><img src="images/mobile-table.png" width="390" height="844" alt="Tabs on a phone, with the action menu at the top right and table switcher beside A-4."></a><div><h3>Action menu</h3><p>Tap the three-line menu at the top right for Jump, Interpolation, and Capture Snippet.</p><a class="text-link" href="#mobile">See the mobile walkthrough <span aria-hidden="true">→</span></a></div></div></div>
+      </div>
+      <ol class="control-grid">
+        <li><strong>Switch tables</strong><span>Layers + chevron beside the table name. Search by number, substance, or state.</span></li>
+        <li><strong>Jump to a value</strong><span>Enter a number, choose its property, then press Jump. The nearest row is highlighted.</span></li>
+        <li><strong>Interpolate</strong><span>The green + opens the solver on supported tables.</span></li>
+        <li><strong>Capture a snippet</strong><span>The crop icon opens the image editor. Pick some rows first.</span></li>
+        <li><strong>Highlight a row</strong><span>Use the highlighter at the far left. Click it again to remove the selection.</span></li>
+        <li><strong>Highlight a column</strong><span>Use the small highlighter in its header to emphasize a property.</span></li>
+      </ol>
+      <p class="tip"><strong>Need more room?</strong> Uncheck a property-group heading to collapse it. Use its expand control to bring it back. Scroll the table sideways to reach columns outside the screen.</p>
+    </section>
+
+    <section id="find">
+      <div class="section-heading"><span class="step">02</span><div><h2>Choose a table and find a value</h2></div></div>
+      <div class="split">
+        <div>
+          <ol class="instructions">
+            <li>Click the <strong>layers + chevron</strong> beside the current table number.</li>
+            <li>Search for <strong>A-4</strong>, <strong>water</strong>, or <strong>superheated</strong>. Use the tags to check the substance and state.</li>
+            <li>In the red bar, enter a known value and choose its property. For A-4, try <strong>100</strong> with <strong>Temp (°C)</strong>, then click <strong>Jump</strong>.</li>
+          </ol>
+          <p>On reference tables, you can jump by substance name or formula. On superheated and compressed-liquid tables, the jump field finds a <strong>pressure block</strong>.</p>
+          <p class="tip"><strong>Units live in the headers.</strong> Use the temperature or pressure dropdown to change °C / K or kPa / MPa / bar. Enter values in the currently selected units.</p>
+        </div>
+        <figure><a href="images/table-switcher.png" class="screenshot" style="--image-width:530px"><img loading="lazy" src="images/table-switcher.png" width="530" height="470" alt="The open table switcher, with a search field and entries labeled by table number, state, substance, and type."></a><figcaption>The layers button opens this searchable list.</figcaption></figure>
+      </div>
+      <details><summary>Which table should I use?</summary>
+        <div class="table-scroll"><table><thead><tr><th>Looking for</th><th>Tables</th></tr></thead><tbody>
+          <tr><td>Saturated water</td><td>A-4 by temperature · A-5 by pressure</td></tr>
+          <tr><td>Superheated / compressed water</td><td>A-6 / A-7</td></tr>
+          <tr><td>Refrigerant R-134a</td><td>A-11 by saturation temperature · A-12 by saturation pressure · A-13 superheated</td></tr>
+          <tr><td>Ideal-gas properties</td><td>A-17 air · A-18 nitrogen · A-19 oxygen</td></tr>
+          <tr><td>Substance reference data</td><td>A-1 critical properties · A-2 specific heats · A-3 liquids, solids, and foods</td></tr>
+        </tbody></table></div>
+      </details>
+      <p>The <strong>ⓘ + chevron</strong> in the red bar opens the current table’s description and source notes. Small information icons in column headers explain individual properties.</p>
+    </section>
+
+    <section id="select">
+      <div class="section-heading"><span class="step">03</span><div><h2>Select and compare</h2></div></div>
+      <p>Use the <strong>row highlighters</strong> on the left to select values for a snippet. Use <strong>column highlighters</strong> for properties you want to emphasize. Selections are separate for each table.</p>
+      <a href="images/isobars.png" class="screenshot" style="--image-width:1440px"><img class="wide" loading="lazy" src="images/isobars.png" width="1440" height="650" alt="Superheated water A-6 showing pressure cards with pin and collapse controls, plus a Filter Isobars button and pressure unit selector."></a>
+      <div class="notes-grid"><p><strong>Pin a pressure block</strong>Use the pin in a superheated or compressed-liquid card’s header to bring that isobar to the top.</p><p><strong>Filter the cards</strong>Open <em>Filter Isobars</em> above the grid to choose which pressures appear. The chevron on a card collapses or expands it.</p><p><strong>Keep only what you need</strong>Collapse property groups or turn off individual properties where offered. These controls vary by table.</p></div>
+    </section>
+
+    <section id="interpolate">
+      <div class="section-heading"><span class="step">04</span><div><h2>Interpolate between rows</h2></div></div>
+      <div class="split">
+        <div>
+          <ol class="instructions">
+            <li>On A-4, click the <strong>green +</strong> in the red bar.</li>
+            <li>Choose <strong>Temp (°C)</strong> as the known parameter and enter <strong>102</strong>. The solver shows the surrounding source values: 100 and 105 °C.</li>
+            <li>Click <strong>Insert &amp; Solve Row</strong>. A calculated row appears between the source rows.</li>
+            <li>Use <strong>Edit</strong> to change the known value or property, <strong>More digits</strong> for extra precision, and the <strong>equation button</strong> for worked steps.</li>
+          </ol>
+          <p>The small <strong>+</strong> beside a source row inserts a blank calculated row directly below it. Choose a known property and type its value, then finish editing.</p>
+          <p class="tip">On superheated or compressed-liquid tables, choose the isobar for a row calculation. The solver also offers <strong>Add Interpolated Pressure</strong> for creating a block between source pressures.</p>
+        </div>
+        <figure><a href="images/interpolation.png" class="screenshot" style="--image-width:500px"><img loading="lazy" src="images/interpolation.png" width="500" height="450" alt="Interpolation dialog with Temp as the known parameter, a value of 102, and bounds of 100 and 105 degrees Celsius."></a><figcaption>Enter one known property; the other columns are calculated.</figcaption></figure>
+      </div>
+      <details><summary>See the inserted row and worked equations</summary><a href="images/interpolated-row.png" class="screenshot" style="--image-width:1440px"><img class="wide" loading="lazy" src="images/interpolated-row.png" width="1440" height="600" alt="A calculated row inserted into A-4, with controls and expanded linear interpolation equations beneath it."></a></details>
+      <p>Calculated rows are labeled linear estimates between source rows.</p>
+    </section>
+
+    <section id="snippet">
+      <div class="section-heading"><span class="step">05</span><div><h2>Export a snippet</h2></div></div>
+      <p>Here is a real PNG exported by Tabs, using the 100 °C and 105 °C source rows and an interpolated row at 102 °C.</p>
+      <figure class="export"><a href="images/snippet-example.png" class="screenshot" style="--image-width:640px"><img loading="lazy" src="images/snippet-example.png" alt="Exported A-4 snippet showing temperatures 100, 102, and 105 degrees Celsius with saturation pressure and enthalpy properties, including a circled value."></a><figcaption>Exported PNG, including an interpolated row and a circled value.</figcaption></figure>
+      <div class="split">
+        <div><ol class="instructions">
+          <li><strong>Highlight rows</strong> with the highlighter in the left gutter.</li>
+          <li>Click the <strong>crop icon</strong> in the red bar. Its badge counts selected rows.</li>
+          <li>Under <strong>Included Columns</strong>, choose the properties to show. Under <strong>Rows &amp; Spaces</strong>, toggle rows and add blank gaps where useful.</li>
+          <li><strong>Tap a value in the preview</strong> to circle it. Tap again to remove the circle.</li>
+          <li>Choose <strong>Download</strong> for a PNG, or <strong>Copy Image</strong> to paste into your notes or report.</li>
+        </ol><p class="tip"><strong>Nothing in the preview?</strong> Select at least one row and one column. If clipboard copying is unavailable, use Download.</p><p><strong>Clear Highlights</strong> in the snippet window clears the current table’s selected rows and columns.</p></div>
+        <figure><a href="images/snippet-editor.png" class="screenshot" style="--image-width:700px"><img loading="lazy" src="images/snippet-editor.png" width="700" height="840" alt="Snippet editor showing property toggles, selected rows, blank-space controls, an interactive image preview, and Download and Copy Image buttons."></a><figcaption>Choose the contents above; export with the buttons at the bottom.</figcaption></figure>
+      </div>
+    </section>
+
+    <section id="mobile">
+      <div class="section-heading"><span class="step">06</span><div><h2>Mobile controls</h2></div></div>
+      <p>The <strong>three-line menu at the top right</strong> contains Jump, Interpolation, and Capture Snippet. The layers button beside the table number still switches tables. Swipe within the table to reach more rows or columns.</p>
+      <div class="phones"><figure><a href="images/mobile-table.png" class="screenshot" style="--image-width:390px"><img loading="lazy" src="images/mobile-table.png" width="390" height="844" alt="Mobile A-4 table with the layers switcher next to its name, a Guide link, and a three-line action menu at the top right."></a><figcaption>1. Open the top-right three-line menu.</figcaption></figure><figure><a href="images/mobile-actions.png" class="screenshot" style="--image-width:390px"><img loading="lazy" src="images/mobile-actions.png" width="390" height="844" alt="Mobile Table Actions sheet containing Jump to Row, the Interpolation Solver, Add Blank Row, and Capture Snippet."></a><figcaption>2. Choose your action in Table Actions.</figcaption></figure></div>
+      <p class="tip"><strong>Wide table?</strong> Try landscape orientation or collapse unneeded property groups. </p>
+    </section>
+
+    </div>
+    </div>
+    <section class="shortcuts" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2><dl><div><dt><kbd>Tab</kbd></dt><dd>Open the table switcher from the table view.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>K</kbd></dt><dd>Focus the jump field.</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close the active menu or modal.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd></dt><dd>Copy the image while the snippet window is open.</dd></div></dl></section>
+  </main>
+  <dialog class="image-dialog" aria-label="Enlarged screenshot"><div class="dialog-toolbar"><p id="image-caption"></p><button class="button" type="button" data-close-image aria-label="Close enlarged screenshot">Close <span aria-hidden="true">×</span></button></div><div class="dialog-scroll"><img alt="" id="enlarged-image"></div><p class="dialog-hint">Scroll to explore · Press Esc to close</p></dialog>
+</body>
+</html>
