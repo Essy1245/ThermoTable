@@ -8,6 +8,7 @@ Planned product work, recorded December 2, 2026. Items below are not yet marked 
 - [ ] Review headers, controls, table layouts, the table switcher, and solver/snippet screens for excess padding, gaps, and unnecessary stacking.
 - [ ] Fit more useful information on screen while keeping text readable and touch targets usable.
 - [ ] Verify layouts in portrait and landscape on narrow screens.
+- [ ] Make keyboard shortcuts work on mobile layouts when using a hardware keyboard, including the table switcher, Jump, modal dismissal, and snippet copying.
 
 ## Saturated-mixture quality solver
 

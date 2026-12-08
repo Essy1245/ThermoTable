@@ -54,7 +54,7 @@ AI transparency: the application has been implemented and refined collaborativel
 
 ## Keeping the visual guide current
 
-`npm run guide:capture` starts an isolated Vite server, drives real app flows with Playwright, and refreshes all nine images in `public/guide/images/`. The example snippet is downloaded from the actual renderer. Images are staged in a temporary directory and copied only after the full flow succeeds.
+`npm run guide:capture` starts an isolated Vite server, drives real app flows with Playwright, and refreshes the guide images in `public/guide/images/`. The example snippet is downloaded from the actual renderer. Images are staged in a temporary directory and copied only after the full flow succeeds.
 
 First install the browser with `npx playwright install chromium`. For a system browser, set `GUIDE_BROWSER_PATH` to its executable. To capture an already running instance instead, set `GUIDE_BASE_URL` (including its trailing slash).
 

@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, readdir, copyFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'public/guide/images');
 const staging = await mkdtemp(join(tmpdir(), 'tabs-guide-'));
@@ -40,8 +40,19 @@ async function marks(entries) {
 }
 async function unmark(){await page.locator('[data-guide-mark]').evaluateAll(es=>es.forEach(e=>e.remove()));}
 await page.goto(baseURL); await page.evaluate(()=>document.fonts.ready);
-await marks([['[title="Switch Table"]',1],['[aria-label="Value to jump to"]',2],['[aria-label="Add interpolated row"]',3],['[aria-label="Screen capture snippet"]',4],['[title="Highlight row"]',5],['[title="Highlight column"]',6]]);
+// Show the selected states next to the controls that create them.
+const firstRow = page.locator('tr[data-row-key="0"]');
+const volumeHeader = page.locator('th[data-col-id="vf"]');
+await firstRow.getByTitle('Highlight row', {exact:true}).last().click();
+await shot('highlighted-row', {x:0,y:65,width:720,height:245});
+await firstRow.getByTitle('Unpin row', {exact:true}).last().click();
+await volumeHeader.getByTitle('Highlight column', {exact:true}).click();
+await shot('highlighted-column', {x:0,y:65,width:720,height:245});
+await firstRow.getByTitle('Highlight row', {exact:true}).last().click();
+await marks([['[title="Switch Table"]',1],['[aria-label="Value to jump to"]',2],['[aria-label="Add interpolated row"]',3],['[aria-label="Screen capture snippet"]',4],['tr[data-row-key="0"] button[title="Unpin row"]',5],['th[data-col-id="vf"] button',6]]);
 await shot('overview',{x:0,y:0,width:1440,height:490});await unmark();
+await firstRow.getByTitle('Unpin row', {exact:true}).last().click();
+await volumeHeader.getByTitle('Remove highlight', {exact:true}).click();
 await page.getByTitle('Switch Table',{exact:true}).click();
 await shot('table-switcher',{x:100,y:0,width:530,height:470});
 await page.getByTitle('Switch Table',{exact:true}).click();
@@ -81,6 +92,22 @@ await page.getByPlaceholder('Search table (e.g. A17, A-4, water)...').fill('A6')
 await page.getByText('Table A-6:',{exact:false}).click();
 
 await shot('isobars',{x:0,y:0,width:1440,height:650});
+await page.setViewportSize({width:1100,height:900});
+await page.getByTitle('Pin block to top',{exact:true}).first().click();
+await page.getByTitle('Pin block to top',{exact:true}).first().click();
+await page.getByRole('heading',{name:'Pinned Isobars',exact:true}).scrollIntoViewIfNeeded();
+await shot('pinned-isobars',{x:0,y:0,width:1100,height:620});
+await page.getByTitle('Unpin',{exact:true}).first().click();
+await page.getByTitle('Unpin',{exact:true}).first().click();
+await page.getByLabel('Add interpolated row',{exact:true}).click();
+await page.getByRole('button',{name:'Add Interpolated Pressure',exact:true}).first().click();
+await page.getByPlaceholder('Enter pressure...').fill('0.03');
+await page.getByRole('button',{name:'Add Interpolated Pressure',exact:true}).last().click();
+const calculatedCard = page.getByLabel('Remove interpolated pressure block',{exact:true}).locator('../..');
+await calculatedCard.getByTitle('Pin block to top',{exact:true}).click();
+await page.getByTitle('Pin block to top',{exact:true}).first().click();
+await page.getByRole('heading',{name:'Pinned Isobars',exact:true}).scrollIntoViewIfNeeded();
+await shot('interpolated-pressure',{x:0,y:0,width:1100,height:680});
 await page.setViewportSize({width:390,height:844});
 await page.getByTitle('Switch Table',{exact:true}).click();
 await page.getByPlaceholder('Search table (e.g. A17, A-4, water)...').fill('A4');
@@ -90,6 +117,11 @@ await shot('mobile-table');
 await page.getByLabel('Open menu: jump, interpolate, snippet',{exact:true}).click();
 await shot('mobile-actions');
 await page.setViewportSize({width:390,height:844});
+// Verify the staged images, including new examples not copied to public yet.
+await page.route('**/guide/images/*.png', route => route.fulfill({
+  path: join(staging, basename(new URL(route.request().url()).pathname)),
+  contentType: 'image/png',
+}));
 await page.goto(new URL('guide/index.html', baseURL).href);
 await page.locator('.chapters').waitFor();
 await page.locator('img').evaluateAll(images => images.forEach(img => img.loading = 'eager'));
@@ -99,7 +131,7 @@ if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)
 }
 await mkdir(output, {recursive:true});
 for (const name of await readdir(staging)) await copyFile(join(staging,name), join(output,name));
-console.log('Refreshed 9 guide images and verified the mobile guide.');
+console.log(`Refreshed ${(await readdir(staging)).length} guide images and verified the mobile guide.`);
 } finally {
   await browser?.close();
   server?.kill('SIGTERM');

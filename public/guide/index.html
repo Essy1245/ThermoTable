@@ -22,7 +22,7 @@
     <div class="intro"><h1>Using Tabs</h1><p>Look up properties, interpolate between rows, and export selected values.</p><p class="image-instructions">On phones, swipe screenshots sideways to read them, or tap to enlarge.</p></div>
     <div class="guide-layout">
       <aside class="chapter-sidebar"><p class="eyebrow">IN THIS GUIDE</p><nav class="contents" aria-label="Guide sections">
-        <a href="#controls" aria-current="location"><span>01</span>Meet the controls</a><a href="#find"><span>02</span>Choose &amp; jump</a><a href="#select"><span>03</span>Select &amp; compare</a><a href="#interpolate"><span>04</span>Interpolate</a><a href="#snippet"><span>05</span>Make a snippet</a><a href="#mobile"><span>06</span>On your phone</a>
+        <a href="#controls" aria-current="location"><span>01</span>Meet the controls</a><a href="#find"><span>02</span>Choose &amp; jump</a><a href="#select"><span>03</span>Select &amp; compare</a><a href="#interpolate"><span>04</span>Interpolate</a><a href="#snippet"><span>05</span>Make a snippet</a><a href="#keyboard"><span>06</span>Keyboard shortcuts</a><a href="#mobile"><span>07</span>On your phone</a>
       </nav></aside>
       <div class="chapters">
     <section id="controls">
@@ -42,6 +42,10 @@
         <li><strong>Highlight a row</strong><span>Use the highlighter at the far left. Click it again to remove the selection.</span></li>
         <li><strong>Highlight a column</strong><span>Use the small highlighter in its header to emphasize a property.</span></li>
       </ol>
+      <div class="selection-examples">
+        <figure><a href="images/highlighted-row.png" class="screenshot" style="--image-width:720px"><img loading="lazy" src="images/highlighted-row.png" width="720" height="245" alt="A-4 with its first source row highlighted in amber using the left-hand highlighter."></a><figcaption><strong>5. Highlighted row.</strong> The amber row is selected for a snippet.</figcaption></figure>
+        <figure><a href="images/highlighted-column.png" class="screenshot" style="--image-width:720px"><img loading="lazy" src="images/highlighted-column.png" width="720" height="245" alt="A-4 with the saturated-liquid specific-volume column highlighted from its header down the table."></a><figcaption><strong>6. Highlighted column.</strong> The column stays tinted down the table.</figcaption></figure>
+      </div>
       <p class="tip"><strong>Need more room?</strong> Uncheck a property-group heading to collapse it. Use its expand control to bring it back. Scroll the table sideways to reach columns outside the screen.</p>
     </section>
 
@@ -76,6 +80,7 @@
       <p>Use the <strong>row highlighters</strong> on the left to select values for a snippet. Use <strong>column highlighters</strong> for properties you want to emphasize. Selections are separate for each table.</p>
       <a href="images/isobars.png" class="screenshot" style="--image-width:1440px"><img class="wide" loading="lazy" src="images/isobars.png" width="1440" height="650" alt="Superheated water A-6 showing pressure cards with pin and collapse controls, plus a Filter Isobars button and pressure unit selector."></a>
       <div class="notes-grid"><p><strong>Pin a pressure block</strong>Use the pin in a superheated or compressed-liquid card’s header to bring that isobar to the top.</p><p><strong>Filter the cards</strong>Open <em>Filter Isobars</em> above the grid to choose which pressures appear. The chevron on a card collapses or expands it.</p><p><strong>Keep only what you need</strong>Collapse property groups or turn off individual properties where offered. These controls vary by table.</p></div>
+      <figure class="section-example"><a href="images/pinned-isobars.png" class="screenshot" style="--image-width:1100px"><img loading="lazy" src="images/pinned-isobars.png" width="1100" height="620" alt="Two source pressure blocks in A-6, 0.01 and 0.05 MPa, pinned together in the amber Pinned Isobars section."></a><figcaption>After pinning: 0.01 and 0.05 MPa appear together under <strong>Pinned Isobars</strong>. Use × to unpin.</figcaption></figure>
     </section>
 
     <section id="interpolate">
@@ -95,6 +100,9 @@
       </div>
       <details><summary>See the inserted row and worked equations</summary><a href="images/interpolated-row.png" class="screenshot" style="--image-width:1440px"><img class="wide" loading="lazy" src="images/interpolated-row.png" width="1440" height="600" alt="A calculated row inserted into A-4, with controls and expanded linear interpolation equations beneath it."></a></details>
       <p>Calculated rows are labeled linear estimates between source rows.</p>
+      <h3>Interpolate a pressure block</h3>
+      <p>On A-6, open the green <strong>+</strong>, choose <strong>Add Interpolated Pressure</strong>, enter <strong>0.03 MPa</strong>, and add it. This creates a block between the 0.01 and 0.05 MPa source pressures. You can pin the calculated block too.</p>
+      <figure class="section-example"><a href="images/interpolated-pressure.png" class="screenshot" style="--image-width:1100px"><img loading="lazy" src="images/interpolated-pressure.png" width="1100" height="680" alt="A source block at 0.01 MPa pinned beside a calculated block at 0.03 MPa, identified by its INTERPOLATED badge and calculation controls."></a><figcaption>The 0.03 MPa block is labeled <strong>INTERPOLATED</strong>; the 0.01 MPa block beside it is source data. Both are pinned here for comparison.</figcaption></figure>
     </section>
 
     <section id="snippet">
@@ -113,8 +121,10 @@
       </div>
     </section>
 
+    <section id="keyboard" class="shortcuts" aria-labelledby="shortcuts-title"><div class="section-heading"><span class="step">06</span><h2 id="shortcuts-title">Keyboard shortcuts</h2></div><dl><div><dt><kbd>Tab</kbd></dt><dd>Open the table switcher from the table view.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>K</kbd></dt><dd>Focus the jump field.</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close the active menu or modal.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd></dt><dd>Copy the image while the snippet window is open.</dd></div></dl></section>
+
     <section id="mobile">
-      <div class="section-heading"><span class="step">06</span><div><h2>Mobile controls</h2></div></div>
+      <div class="section-heading"><span class="step">07</span><div><h2>Mobile controls</h2></div></div>
       <p>The <strong>three-line menu at the top right</strong> contains Jump, Interpolation, and Capture Snippet. The layers button beside the table number still switches tables. Swipe within the table to reach more rows or columns.</p>
       <div class="phones"><figure><a href="images/mobile-table.png" class="screenshot" style="--image-width:390px"><img loading="lazy" src="images/mobile-table.png" width="390" height="844" alt="Mobile A-4 table with the layers switcher next to its name, a Guide link, and a three-line action menu at the top right."></a><figcaption>1. Open the top-right three-line menu.</figcaption></figure><figure><a href="images/mobile-actions.png" class="screenshot" style="--image-width:390px"><img loading="lazy" src="images/mobile-actions.png" width="390" height="844" alt="Mobile Table Actions sheet containing Jump to Row, the Interpolation Solver, Add Blank Row, and Capture Snippet."></a><figcaption>2. Choose your action in Table Actions.</figcaption></figure></div>
       <p class="tip"><strong>Wide table?</strong> Try landscape orientation or collapse unneeded property groups. </p>
@@ -122,7 +132,7 @@
 
     </div>
     </div>
-    <section class="shortcuts" aria-labelledby="shortcuts-title"><h2 id="shortcuts-title">Keyboard shortcuts</h2><dl><div><dt><kbd>Tab</kbd></dt><dd>Open the table switcher from the table view.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>K</kbd></dt><dd>Focus the jump field.</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Close the active menu or modal.</dd></div><div><dt><kbd>Ctrl / ⌘</kbd> + <kbd>C</kbd></dt><dd>Copy the image while the snippet window is open.</dd></div></dl></section>
+
   </main>
   <dialog class="image-dialog" aria-label="Enlarged screenshot"><div class="dialog-toolbar"><p id="image-caption"></p><button class="button" type="button" data-close-image aria-label="Close enlarged screenshot">Close <span aria-hidden="true">×</span></button></div><div class="dialog-scroll"><img alt="" id="enlarged-image"></div><p class="dialog-hint">Scroll to explore · Press Esc to close</p></dialog>
 </body>
