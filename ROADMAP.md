@@ -7,8 +7,9 @@ Planned product work, recorded December 2, 2026. Items below are not yet marked 
 - [ ] Improve mobile layouts across the application. Most screens currently waste both horizontal and vertical space.
 - [ ] Review headers, controls, table layouts, the table switcher, and solver/snippet screens for excess padding, gaps, and unnecessary stacking.
 - [ ] Fit more useful information on screen while keeping text readable and touch targets usable.
+- [x] Reduce navbar, table-header, and row height while preserving table text sizes.
 - [ ] Verify layouts in portrait and landscape on narrow screens.
-- [ ] Make keyboard shortcuts work on mobile layouts when using a hardware keyboard, including the table switcher, Jump, modal dismissal, and snippet copying.
+- [x] Make keyboard shortcuts work on mobile layouts when using a hardware keyboard, including the table switcher, Jump, modal dismissal, and snippet copying.
 
 ## Saturated-mixture quality solver
 

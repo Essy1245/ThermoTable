@@ -247,7 +247,7 @@ const SubHeader = React.memo(function SubHeader({
     <th 
       data-col-id={colId}
       className={cn(
-        "px-2 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-14 transition-colors h-10 select-none whitespace-nowrap cursor-pointer",
+        "px-2 py-1 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-8 transition-colors h-7 select-none whitespace-nowrap cursor-pointer",
         isSelected 
           ? "z-30 bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white" 
           : (isHovered ? "z-20 bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100" : "z-10"),
@@ -352,7 +352,7 @@ const Td = React.memo(function Td({
     <td 
       data-col-id={colId}
       className={cn(
-        "px-2 sm:px-3 py-2 text-xs sm:text-sm text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-800 transition-colors tabular-nums whitespace-nowrap",
+        "px-2 sm:px-3 py-1 text-xs sm:text-sm text-gray-800 dark:text-gray-200 border-b border-gray-100 dark:border-gray-800 transition-colors tabular-nums whitespace-nowrap",
         align === 'left' ? "text-left font-medium" : align === 'center' ? "text-center" : "text-right",
         isCategoryEnd ? "border-r-2 border-r-gray-300 dark:border-r-gray-700" : "border-r border-r-gray-100 dark:border-r-gray-800/80",
         bgStyle
@@ -685,6 +685,8 @@ export default function App() {
   const switcherRef = useRef<HTMLDivElement>(null);
   const filterMenuRef = useRef<HTMLDivElement>(null);
   const jumpInputRef = useRef<HTMLInputElement>(null);
+  const mobileJumpInputRef = useRef<HTMLInputElement>(null);
+  const jumpFocusRequested = useRef(false);
   const [menuSelectedIndex, setMenuSelectedIndex] = useState<number>(0);
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
@@ -976,7 +978,8 @@ export default function App() {
     if (rowCount < 2) return 0;
     const container = tableRef.current;
     if (!container) return 0;
-    const headerBottom = container.getBoundingClientRect().top + 90;
+    const headerHeight = container.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+    const headerBottom = container.getBoundingClientRect().top + headerHeight;
     const rows = container.querySelectorAll<HTMLTableRowElement>('tbody tr[data-row-key]');
     for (const tr of rows) {
       const key = tr.getAttribute('data-row-key');
@@ -1095,31 +1098,57 @@ export default function App() {
     };
   }, []);
 
+  // A shortcut may mount the mobile menu; focus after its input ref is attached.
+  useEffect(() => {
+    if (actionModalMode === 'mobile' && jumpFocusRequested.current) {
+      mobileJumpInputRef.current?.focus();
+      jumpFocusRequested.current = false;
+    }
+  }, [actionModalMode]);
+
   useEffect(() => {
     const handleGlobalKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && actionModalMode !== null) {
-        setActionModalMode(null);
+      // The snippet owns Escape and Copy. Never move focus behind an open modal.
+      if (e.defaultPrevented || e.isComposing || isSnippetOpen) return;
+      if (e.key === 'Escape') {
+        if (actionModalMode !== null) setActionModalMode(null);
+        else if (isSwitcherOpen) setIsSwitcherOpen(false);
+        else if (showBlockFilter) setShowBlockFilter(false);
+        else if (isDescOpen) setIsDescOpen(false);
+        else return;
+        e.preventDefault();
         return;
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        jumpInputRef.current?.focus();
+        if (actionModalMode === 'interpolate') return;
+        setIsSwitcherOpen(false);
+        setShowBlockFilter(false);
+        if (actionModalMode === 'mobile') {
+          mobileJumpInputRef.current?.focus();
+        } else if (jumpInputRef.current?.getClientRects().length) {
+          jumpInputRef.current.focus();
+        } else {
+          jumpFocusRequested.current = true;
+          setActionModalMode('mobile');
+        }
+        return;
       }
-      
-      if (e.key === 'Tab') {
-        if (isSnippetOpen || actionModalMode !== null) return;
+
+      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (actionModalMode !== null || isSwitcherOpen || showBlockFilter) return;
         const target = e.target as HTMLElement;
-        if (target.tagName !== 'INPUT' && target.tagName !== 'SELECT' && target.tagName !== 'TEXTAREA') {
+        if (!target.closest('input, select, textarea, [contenteditable]:not([contenteditable="false"])')) {
           e.preventDefault();
           setIsSwitcherOpen(true);
         }
       }
     };
-    
+
     document.addEventListener('keydown', handleGlobalKeyDown);
     return () => document.removeEventListener('keydown', handleGlobalKeyDown);
-  }, [isSnippetOpen, actionModalMode]);
+  }, [isSnippetOpen, actionModalMode, isSwitcherOpen, showBlockFilter, isDescOpen]);
 
   const formatTempDisplay = (val?: ThermoValue) => {
     if (!val) return '-';
@@ -1482,7 +1511,7 @@ export default function App() {
         rowSpan={rowSpan}
         data-col-id={id}
         className={cn(
-          'px-2 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20 select-none transition-colors h-12 sm:h-14 whitespace-nowrap cursor-pointer',
+          'px-2 py-1 text-xs font-semibold text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-20 select-none transition-colors h-10 whitespace-nowrap cursor-pointer',
           widthClass,
           isSelected
             ? 'bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white'
@@ -1493,7 +1522,7 @@ export default function App() {
         onMouseLeave={handleMouseLeaveCol}
         title={isSelected ? 'Remove highlight' : `Highlight ${label} column`}
       >
-        <div className="flex flex-col justify-center h-full gap-1.5 sm:gap-2 w-full">
+        <div className="flex flex-col justify-center h-full gap-0.5 w-full">
           <div className="flex items-center gap-1">
             {isCollapsible && (
               <input
@@ -1599,7 +1628,7 @@ export default function App() {
       onClick={onTogglePin}
       className={cn(
         "w-14 min-w-[56px] px-1 border-b border-gray-100 dark:border-gray-800 sticky left-0 z-10 transition-colors cursor-pointer",
-        compact ? "py-1.5" : "py-2",
+        compact ? "py-0.5" : "py-1",
         isPinned ? "bg-amber-100 dark:bg-[#332818]" : (isHovered ? "bg-red-50 dark:bg-gray-800" : "bg-white dark:bg-gray-900"),
         isHighlighted && "bg-indigo-200 dark:bg-[#23254b] border-indigo-200 dark:border-indigo-700 ring-1 ring-indigo-400 z-20"
       )}
@@ -1793,7 +1822,7 @@ export default function App() {
       <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
         <thead>
           <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-            <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+            <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
             {renderColHeader('T', 'Temp', tUnitLabel, 'min-w-[68px]', 'temp')}
             {isPropertyVisible('v') && renderColHeader('v', 'v', 'm³/kg', 'min-w-[85px]')}
             {isPropertyVisible('u') && renderColHeader('u', 'u', 'kJ/kg', 'min-w-[85px]')}
@@ -1921,6 +1950,7 @@ export default function App() {
           interpolatedBlockIndices={interpolatedBlockIndices}
           tempUnit={tempUnit}
           pressUnit={pressUnit}
+          jumpInputRef={mobileJumpInputRef}
           jumpValue={jumpValue}
           onChangeJumpValue={setJumpValue}
           jumpProperty={jumpProperty}
@@ -1948,13 +1978,14 @@ export default function App() {
       >
         {/* Top Header / Red Bar */}
         <div
-          className="bg-[#c13726] dark:bg-[#852115] text-white px-2.5 py-1.5 sm:px-4 sm:py-2 flex flex-col md:flex-row md:items-center justify-between gap-1.5 sm:gap-2.5 shrink-0 relative z-[100] shadow-md border-b border-[#a82e1f] dark:border-black/30"
+          data-app-navbar
+          className="bg-[#c13726] dark:bg-[#852115] text-white px-2.5 py-1 sm:px-3 flex flex-col md:flex-row md:items-center justify-between gap-1 shrink-0 relative z-[100] shadow-md border-b border-[#a82e1f] dark:border-black/30"
           onMouseEnter={clearAllHover}
         >
           <div className="flex flex-col gap-1 min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="text-base sm:text-xl font-bold tracking-wide uppercase text-white drop-shadow-sm leading-tight">
+                <span className="text-base sm:text-lg font-bold tracking-wide uppercase text-white drop-shadow-sm leading-tight">
                   {currentTable.name}
                 </span>
 
@@ -1969,7 +2000,7 @@ export default function App() {
                       <Layers className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                       <ChevronDown className="w-3 h-3 ml-0.5 opacity-80" />
                     </button>
-                    <span className="hidden sm:inline-block text-[9px] font-medium text-white/60 border border-white/20 rounded px-1 tracking-wider uppercase pointer-events-none">Tab</span>
+                    <span className="hidden xl:inline-block text-[9px] font-medium text-white/60 border border-white/20 rounded px-1 tracking-wider uppercase pointer-events-none">Tab</span>
                   </div>
 
                   {isSwitcherOpen && (
@@ -2101,7 +2132,7 @@ export default function App() {
           </div>
           
           {/* Desktop Jump-to, Interpolate & Snippet Controls */}
-          <div className="hidden md:flex flex-nowrap items-center gap-1.5 bg-black/15 dark:bg-black/25 p-1.5 rounded-md border border-white/20 dark:border-white/15 shrink-0 text-gray-900 dark:text-gray-100 relative">
+          <div className="hidden md:flex flex-nowrap items-center gap-1 bg-black/15 dark:bg-black/25 p-1 rounded-md border border-white/20 dark:border-white/15 shrink-0 text-gray-900 dark:text-gray-100 relative">
             <Search className="w-4 h-4 text-white/80 ml-1 shrink-0" />
             
             {(tableData?.type === 'superheated' || tableData?.type === 'compressed') ? (
@@ -2143,7 +2174,7 @@ export default function App() {
                     type={jumpProperty === 'substance' ? 'text' : 'number'}
                     step={jumpProperty === 'substance' ? undefined : 'any'}
                     aria-label={jumpProperty === 'substance' ? 'Substance or formula to jump to' : 'Value to jump to'}
-                    className="bg-white dark:bg-black/35 border border-white/30 dark:border-white/20 text-gray-900 dark:text-white rounded px-2 py-1 text-sm h-8 w-28 focus:outline-none focus:ring-2 focus:ring-white/50 dark:focus:ring-white/35 tabular-nums placeholder-gray-400 dark:placeholder-white/45"
+                    className="bg-white dark:bg-black/35 border border-white/30 dark:border-white/20 text-gray-900 dark:text-white rounded px-2 py-1 text-sm h-8 w-24 focus:outline-none focus:ring-2 focus:ring-white/50 dark:focus:ring-white/35 tabular-nums placeholder-gray-400 dark:placeholder-white/45"
                     placeholder={jumpProperty === 'substance' ? 'Name' : 'Value'}
                     value={jumpValue}
                     onChange={(e) => setJumpValue(e.target.value)}
@@ -2154,7 +2185,7 @@ export default function App() {
                 <select
                   aria-label="Jump property"
                   title={jumpProperty === 'substance' ? 'Substance' : jumpOptions.find(option => option.id === jumpProperty)?.label}
-                  className="bg-white dark:bg-black/35 border border-white/30 dark:border-white/20 text-gray-900 dark:text-white rounded px-2 py-1 text-sm h-8 w-36 focus:outline-none focus:ring-2 focus:ring-white/50 dark:focus:ring-white/35 cursor-pointer font-medium shrink-0"
+                  className="bg-white dark:bg-black/35 border border-white/30 dark:border-white/20 text-gray-900 dark:text-white rounded px-2 py-1 text-sm h-8 w-32 focus:outline-none focus:ring-2 focus:ring-white/50 dark:focus:ring-white/35 cursor-pointer font-medium shrink-0"
                   value={jumpProperty}
                   onChange={(e) => setJumpProperty(e.target.value)}
                 >
@@ -2274,7 +2305,7 @@ export default function App() {
               <table className="min-w-full border-collapse border-spacing-0 text-left" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr>
-                    <th rowSpan={2} className="w-14 min-w-[56px] bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-14"></th>
+                    <th rowSpan={2} className="w-14 min-w-[56px] bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-8"></th>
                     
                     {/* Index Col 1: Temp or Pressure */}
                     {tableData.indexProperty === 'T' ? (
@@ -2283,7 +2314,7 @@ export default function App() {
                           rowSpan={2} 
                           data-col-id="T"
                           className={cn(
-                            "px-2 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-30 transition-colors h-14 select-none min-w-[70px] whitespace-nowrap cursor-pointer", 
+                            "px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-30 transition-colors h-8 select-none min-w-[70px] whitespace-nowrap cursor-pointer",
                             selectedCols.has('T') ? "bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white" : (hoveredCol === 'T' && "bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100")
                           )} 
                           onClick={() => toggleColumnHighlight('T')}
@@ -2291,7 +2322,7 @@ export default function App() {
                           onMouseLeave={handleMouseLeaveCol}
                           title={selectedCols.has('T') ? "Remove highlight" : "Highlight Temp column"}
                         >
-                          <div className="flex flex-col justify-center h-full gap-2 w-full">
+                          <div className="flex flex-col justify-center h-full gap-1 w-full">
                             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                               <span className="font-semibold text-xs">Temp</span>
                               <select 
@@ -2332,7 +2363,7 @@ export default function App() {
                           rowSpan={2} 
                           data-col-id="P"
                           className={cn(
-                            "px-2 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-14 select-none min-w-[70px] whitespace-nowrap cursor-pointer", 
+                            "px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-8 select-none min-w-[70px] whitespace-nowrap cursor-pointer",
                             selectedCols.has('P') ? "bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white" : (hoveredCol === 'P' && "bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100")
                           )} 
                           onClick={() => toggleColumnHighlight('P')}
@@ -2340,7 +2371,7 @@ export default function App() {
                           onMouseLeave={handleMouseLeaveCol}
                           title={selectedCols.has('P') ? "Remove highlight" : "Highlight Psat column"}
                         >
-                          <div className="flex flex-col justify-center h-full gap-2 w-full">
+                          <div className="flex flex-col justify-center h-full gap-1 w-full">
                             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                               <span className="font-semibold text-xs">Psat</span>
                               <select 
@@ -2384,7 +2415,7 @@ export default function App() {
                           rowSpan={2} 
                           data-col-id="P"
                           className={cn(
-                            "px-2 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-30 transition-colors h-14 select-none min-w-[70px] whitespace-nowrap cursor-pointer", 
+                            "px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 z-30 transition-colors h-8 select-none min-w-[70px] whitespace-nowrap cursor-pointer",
                             selectedCols.has('P') ? "bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white" : (hoveredCol === 'P' && "bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100")
                           )} 
                           onClick={() => toggleColumnHighlight('P')}
@@ -2392,7 +2423,7 @@ export default function App() {
                           onMouseLeave={handleMouseLeaveCol}
                           title={selectedCols.has('P') ? "Remove highlight" : "Highlight Press column"}
                         >
-                          <div className="flex flex-col justify-center h-full gap-2 w-full">
+                          <div className="flex flex-col justify-center h-full gap-1 w-full">
                             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                               <span className="font-semibold text-xs">Press</span>
                               <select 
@@ -2434,7 +2465,7 @@ export default function App() {
                           rowSpan={2} 
                           data-col-id="T"
                           className={cn(
-                            "px-2 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-14 select-none min-w-[70px] whitespace-nowrap cursor-pointer", 
+                            "px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-8 select-none min-w-[70px] whitespace-nowrap cursor-pointer",
                             selectedCols.has('T') ? "bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white" : (hoveredCol === 'T' && "bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100")
                           )} 
                           onClick={() => toggleColumnHighlight('T')}
@@ -2442,7 +2473,7 @@ export default function App() {
                           onMouseLeave={handleMouseLeaveCol}
                           title={selectedCols.has('T') ? "Remove highlight" : "Highlight Tsat column"}
                         >
-                          <div className="flex flex-col justify-center h-full gap-2 w-full">
+                          <div className="flex flex-col justify-center h-full gap-1 w-full">
                             <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                               <span className="font-semibold text-xs">Tsat</span>
                               <select 
@@ -2483,7 +2514,7 @@ export default function App() {
 
                     {/* Active Category Headers */}
                     {activeCategories.map((c) => (
-                      <th key={c.id} colSpan={c.cols.length} className="px-2 py-2 text-sm font-medium text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-14">
+                      <th key={c.id} colSpan={c.cols.length} className="px-2 py-1 text-sm font-medium text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-8">
                         <div className="flex flex-col items-center justify-center h-full gap-1">
                           <label className="flex items-center gap-1.5 cursor-pointer">
                             <input type="checkbox" checked={true} onChange={() => toggleCol(c.id)} className="rounded border-gray-300 dark:border-gray-600 text-[#c13726] dark:text-red-500 focus:ring-[#c13726] dark:focus:ring-red-500 dark:bg-gray-800 cursor-pointer" />
@@ -2905,7 +2936,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('T', 'Temp', tempUnit === 'C' ? '°C' : 'K', 'min-w-[70px]', 'temp')}
                     {isPropertyVisible('h') && renderColHeader('h', 'h', 'kJ/kg', 'min-w-[85px]')}
                     {isPropertyVisible('u') && renderColHeader('u', 'u', 'kJ/kg', 'min-w-[85px]')}
@@ -2962,7 +2993,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-14 min-w-[56px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('T', 'Temp', tempUnit === 'C' ? '°C' : 'K', 'min-w-[70px]', 'temp')}
                     {isPropertyVisible('h_bar') && renderColHeader('h_bar', 'h̄', 'kJ/kmol', 'min-w-[90px]')}
                     {isPropertyVisible('u_bar') && renderColHeader('u_bar', 'ū', 'kJ/kmol', 'min-w-[90px]')}
@@ -3017,7 +3048,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('substance', 'Substance', '', 'min-w-[160px]')}
                     {isPropertyVisible('formula') && renderColHeader('formula', 'Formula', '', 'min-w-[90px]')}
                     {isPropertyVisible('M') && renderColHeader('M', 'Molar Mass, M', 'kg/kmol', 'min-w-[120px]')}
@@ -3080,7 +3111,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('substance', 'Gas', '', 'min-w-[160px]')}
                     {isPropertyVisible('formula') && renderColHeader('formula', 'Formula', '', 'min-w-[90px]')}
                     {isPropertyVisible('R') && renderColHeader('R', 'Gas Const., R', 'kJ/kg·K', 'min-w-[120px]')}
@@ -3141,12 +3172,12 @@ export default function App() {
               <table className="min-w-full border-collapse border-spacing-0 text-left" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr>
-                    <th rowSpan={2} className="w-14 min-w-[56px] bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-14"></th>
+                    <th rowSpan={2} className="w-14 min-w-[56px] bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-8"></th>
                     <th
                       rowSpan={2}
                       data-col-id="T"
                       className={cn(
-                        'px-2 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-14 select-none min-w-[75px] whitespace-nowrap cursor-pointer',
+                        'px-2 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-30 transition-colors h-8 select-none min-w-[75px] whitespace-nowrap cursor-pointer',
                         selectedCols.has('T') ? 'bg-red-100 text-red-950 dark:bg-[#3b1d2b] dark:text-white' : hoveredCol === 'T' && 'bg-red-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100'
                       )}
                       onClick={() => toggleColumnHighlight('T')}
@@ -3154,7 +3185,7 @@ export default function App() {
                       onMouseLeave={handleMouseLeaveCol}
                       title={selectedCols.has('T') ? 'Remove highlight' : 'Highlight Temp column'}
                     >
-                      <div className="flex flex-col justify-center h-full gap-2 w-full">
+                      <div className="flex flex-col justify-center h-full gap-1 w-full">
                         <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                           <span className="font-semibold text-xs">Temp.</span>
                           <select
@@ -3195,7 +3226,7 @@ export default function App() {
                       <th
                         key={g.id}
                         colSpan={3}
-                        className="px-2 py-2 text-sm font-medium text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-14 whitespace-nowrap"
+                        className="px-2 py-1 text-sm font-medium text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-8 whitespace-nowrap"
                       >
                         <div className="flex flex-col items-center justify-center h-full gap-1">
                           <label className="flex items-center gap-1.5 cursor-pointer">
@@ -3347,7 +3378,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('substance', 'Substance', '', 'min-w-[160px]')}
                     {isPropertyVisible('formula') && renderColHeader('formula', 'Formula', '', 'min-w-[90px]')}
                     {isPropertyVisible('a') && renderColHeader('a', 'a', '', 'min-w-[90px]')}
@@ -3414,13 +3445,13 @@ export default function App() {
               <table className="min-w-full border-collapse border-spacing-0 text-left" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr>
-                    <th rowSpan={2} className="w-10 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-14"></th>
+                    <th rowSpan={2} className="w-10 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-40 h-8"></th>
                     {renderColHeader('substance', 'Substance', '', 'min-w-[160px] border-r-2 border-r-gray-300 dark:border-r-gray-700', undefined, 2)}
                     {activeLiquidGroups.map(g => (
                       <th
                         key={g.id}
                         colSpan={g.cols.length}
-                        className="px-2 py-2 text-xs md:text-sm font-semibold text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-12 whitespace-nowrap"
+                        className="px-2 py-1 text-xs md:text-sm font-semibold text-center text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 border-r-2 border-r-gray-300 dark:border-r-gray-700 sticky top-0 z-20 h-8 whitespace-nowrap"
                       >
                         <div className="flex items-center justify-center h-full">
                           <label className="flex items-center gap-1.5 cursor-pointer">
@@ -3651,7 +3682,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {isPropertyVisible('category') && renderColHeader('category', 'Category', '', 'min-w-[110px]')}
                     {renderColHeader('substance', 'Substance', '', 'min-w-[200px]')}
                     {isPropertyVisible('T') && renderColHeader('T', 'Temp.', tempUnit === 'C' ? '°C' : 'K', 'min-w-[110px]', 'temp')}
@@ -3710,7 +3741,7 @@ export default function App() {
               <table className="w-full min-w-full text-left border-collapse" onMouseLeave={clearAllHover}>
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-12 sm:h-14"></th>
+                    <th className="w-8 sm:w-9 min-w-[32px] sm:min-w-[36px] px-1 bg-gray-50 dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 sticky top-0 left-0 z-30 h-10"></th>
                     {renderColHeader('substance', 'Food', '', 'min-w-[160px]')}
                     {isPropertyVisible('waterContent') && renderColHeader('waterContent', 'Water Content', '% (mass)', 'min-w-[120px]')}
                     {isPropertyVisible('T_freeze') && renderColHeader('T_freeze', 'Freezing Point', tempUnit === 'C' ? '°C' : 'K', 'min-w-[130px]', 'temp')}

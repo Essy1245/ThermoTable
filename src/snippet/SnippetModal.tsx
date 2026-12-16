@@ -1556,7 +1556,9 @@ function SnippetModalDialog({
       if (e.key === 'Escape') {
         e.preventDefault();
         onClose();
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+      } else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'c') {
+        const target = e.target as HTMLElement;
+        if (target.closest('input[type="text"], input[type="number"], input:not([type]), textarea, [contenteditable]:not([contenteditable="false"])')) return;
         const selection = window.getSelection();
         if (!selection || selection.toString().length === 0) {
           e.preventDefault();

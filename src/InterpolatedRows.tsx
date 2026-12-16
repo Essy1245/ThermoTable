@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -445,6 +445,7 @@ interface ActionMenuModalProps {
   interpolatedBlockIndices?: Set<number>;
   tempUnit: TempUnit;
   pressUnit: PressUnit;
+  jumpInputRef?: RefObject<HTMLInputElement | null>;
   jumpValue: string;
   onChangeJumpValue: (v: string) => void;
   jumpProperty: string;
@@ -482,6 +483,7 @@ export function ActionMenuModal({
   interpolatedBlockIndices,
   tempUnit,
   pressUnit,
+  jumpInputRef,
   jumpValue,
   onChangeJumpValue,
   jumpProperty,
@@ -667,6 +669,8 @@ export function ActionMenuModal({
                 {isIsobar ? (
                   <>
                     <input
+                      ref={jumpInputRef}
+                      aria-label="Pressure to jump to"
                       type="number"
                       step="any"
                       value={jumpValue}
@@ -681,6 +685,7 @@ export function ActionMenuModal({
                       className="flex-1 min-w-[100px] px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
                     />
                     <select
+                      aria-label="Pressure unit"
                       value={jumpSuperheatedUnit}
                       onChange={(e) => onChangeJumpSuperheatedUnit(e.target.value as PressUnit)}
                       className="px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
@@ -693,6 +698,8 @@ export function ActionMenuModal({
                 ) : (
                   <>
                     <input
+                      ref={jumpInputRef}
+                      aria-label={jumpProperty === 'substance' ? 'Substance or formula to jump to' : 'Value to jump to'}
                       type={jumpProperty === 'substance' ? 'text' : 'number'}
                       step={jumpProperty === 'substance' ? undefined : 'any'}
                       value={jumpValue}
@@ -707,6 +714,7 @@ export function ActionMenuModal({
                       className="flex-1 min-w-[100px] px-2.5 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"
                     />
                     <select
+                      aria-label="Jump property"
                       value={jumpProperty}
                       onChange={(e) => onChangeJumpProperty(e.target.value)}
                       className="max-w-[150px] px-2 py-1.5 text-sm rounded border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800"

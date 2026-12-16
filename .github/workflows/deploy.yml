@@ -31,6 +31,8 @@ jobs:
         run: npm ci
       - name: Install guide browser
         run: npx playwright install --with-deps chromium
+      - name: Verify desktop and mobile keyboard shortcuts
+        run: npm run test:keyboard
       - name: Refresh visual guide from current app
         run: npm run guide:capture
       - name: Build

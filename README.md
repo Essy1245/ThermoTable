@@ -28,3 +28,13 @@ On a phone, open the **three-line menu at the top right** for Jump, Interpolatio
 **[See where the buttons are and follow the visual walkthrough →](https://241.brianlee.engineer/guide/)**
 
 [Planned improvements](ROADMAP.md) · [Report a problem or request a feature](https://github.com/Essy1245/ThermoTable/issues) · [Developer & agent documentation](docs/README.md)
+
+## AI disclosure
+
+The code in this project was produced wholly with Gemini 4 Carbon, Neon, and GPT 6.1 Sol.
+
+## License
+
+Tabs project code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). You may use, modify, and redistribute it, including commercially, under that license. Distributed modified versions must preserve the license and provide the corresponding source as required by the license. If you modify the program and let users interact with it over a network, you must prominently offer those users access to the corresponding source of your version.
+
+Third-party dependencies, reference materials, and data retain their respective licenses and rights; this license does not grant rights to third-party material that the project contributors do not own.

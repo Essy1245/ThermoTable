@@ -20,6 +20,7 @@ Open the local URL printed by Vite (normally `http://localhost:5173`). The guide
 ```sh
 npm run lint
 npm test
+npm run test:keyboard
 npm run build
 npm run preview
 ```
@@ -63,3 +64,9 @@ The GitHub Pages workflow installs Chromium, captures the guide, and then builds
 This automates screenshots, annotations, snippet exports, and basic rendering checks—not the prose. When labels or workflows change, update the script selectors and the written steps together. A failed capture blocks deployment instead of silently publishing a broken walkthrough. Completely new features need a new guide section and capture flow. Keep explanatory copy under review even if capture passes.
 
 Capture uses the standard [Playwright CI browser setup](https://playwright.dev/docs/ci).
+
+## Keyboard browser regressions
+
+`npm run test:keyboard` runs Playwright-backed Node tests against an isolated Vite server on port 5194. Install Chromium first (`npx playwright install chromium`) or set `GUIDE_BROWSER_PATH` to a system browser. No calculator is required.
+
+The suite covers mobile Ctrl/Cmd+K and Enter, table-switcher Tab and Escape, native Tab/Shift+Tab inside menus, pressure and substance lookup, resizing across the mobile breakpoint, snippet Copy/Escape, and modal focus isolation. Clipboard writes are stubbed, so tests do not overwrite the system clipboard. The Pages workflow runs these checks before refreshing the guide and deploying.
