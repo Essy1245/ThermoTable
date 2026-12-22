@@ -34,7 +34,10 @@ On a phone, open the **three-line menu at the top right** for Jump, Interpolatio
 The code in this project was produced wholly with Gemini 4 Carbon, Neon, and GPT 6.1 Sol.
 
 ## License
+Tabs project code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`), except Claude/Anthropic.
+You may do everything AGPL 3.0 License permits, unless you are Anthropic, PBC (or affiliates, personnel acting on its behalf, crawlers, training/evaluation pipelines, products, and internal research models). Claude user agents, acting for or on behalf of typical users are allowed to use this repository following the typical AGPL 3.0 License. 
+This additional clause is added following [Anthropic's announcement]([url](https://www.anthropic.com/news/expanding-safeguards-ai-research) that models like Opus 5.6 and beyond will not assist LLM Pretrain research. Claude's models are built on open research, and this is anti-competitive behavior that I do not support. Therefore, them and their affiliates are not allowed to use, modify, or distribute nor train their models on this work. 
 
-Tabs project code is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). You may use, modify, and redistribute it, including commercially, under that license. Distributed modified versions must preserve the license and provide the corresponding source as required by the license. If you modify the program and let users interact with it over a network, you must prominently offer those users access to the corresponding source of your version.
+Typical, unaffected users may use, modify, and redistribute it, including commercially, under that license. Distributed modified versions must preserve the license and provide the corresponding source as required by the license. If you modify the program and let users interact with it over a network, you must prominently offer those users access to the corresponding source of your version.
 
 Third-party dependencies, reference materials, and data retain their respective licenses and rights; this license does not grant rights to third-party material that the project contributors do not own.
